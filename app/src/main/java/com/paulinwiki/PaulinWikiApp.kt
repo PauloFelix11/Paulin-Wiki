@@ -13,6 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import okhttp3.OkHttpClient
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 
 /** Dependências do app, criadas à mão (sem framework de injeção). */
 class AppContainer(val context: Context) {
@@ -27,12 +32,24 @@ class AppContainer(val context: Context) {
     val backup: BackupManager by lazy { BackupManager(database, context.filesDir, context.cacheDir) }
 }
 
-class PaulinWikiApp : Application() {
+class PaulinWikiApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient() })) }
+            .build()
 
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
     }
 }
+
+/** Cliente HTTP das imagens (Coil), identificado como o app (a Wikimedia pede um User-Agent próprio). */
+fun imageHttpClient(): OkHttpClient = OkHttpClient.Builder()
+    .addInterceptor { chain ->
+        chain.proceed(chain.request().newBuilder().header("User-Agent", OkHttpFetcher.USER_AGENT).build())
+    }
+    .build()
