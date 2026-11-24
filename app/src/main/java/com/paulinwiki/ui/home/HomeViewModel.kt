@@ -1,0 +1,65 @@
+package com.paulinwiki.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.paulinwiki.data.WikiRepository
+import com.paulinwiki.domain.ArticleOfTheDay
+import com.paulinwiki.domain.ArticleSummary
+import com.paulinwiki.domain.Category
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+
+data class HomeState(
+    val loaded: Boolean = false,
+    val total: Int = 0,
+    val counts: Map<Category, Int> = emptyMap(),
+    val articleOfTheDay: ArticleSummary? = null,
+    val recent: List<ArticleSummary> = emptyList(),
+    val now: Long = 0,
+)
+
+class HomeViewModel(
+    repo: WikiRepository,
+    private val today: () -> LocalDate = LocalDate::now,
+) : ViewModel() {
+    val state: StateFlow<HomeState> = combine(
+        repo.observeAll(),
+        repo.observeCounts(),
+        repo.observeRecent(RECENT_LIMIT),
+    ) { all, counts, recent ->
+        HomeState(
+            loaded = true,
+            total = all.size,
+            counts = counts,
+            articleOfTheDay = ArticleOfTheDay.pick(all, today()),
+            recent = recent,
+            now = System.currentTimeMillis(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+
+    companion object {
+        const val RECENT_LIMIT = 5
+    }
+}
+
+/** "hoje", "ontem", "há 2 dias", "há 1 mês", "há 3 anos". */
+fun relativeTime(then: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val a = Instant.ofEpochMilli(then).atZone(zone).toLocalDate()
+    val b = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val days = ChronoUnit.DAYS.between(a, b)
+    val months = ChronoUnit.MONTHS.between(a, b)
+    val years = ChronoUnit.YEARS.between(a, b)
+    return when {
+        days <= 0 -> "hoje"
+        days == 1L -> "ontem"
+        months < 1 -> "há $days dias"
+        years < 1 -> if (months == 1L) "há 1 mês" else "há $months meses"
+        else -> if (years == 1L) "há 1 ano" else "há $years anos"
+    }
+}
