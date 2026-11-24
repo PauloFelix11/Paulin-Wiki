@@ -11,6 +11,7 @@ import com.paulinwiki.data.settings.SettingsStore
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,8 @@ class SettingsViewModel(
     private val backup: BackupManager,
     private val open: (Uri) -> InputStream,
     private val create: (Uri) -> OutputStream,
+    /** Escopo que sobrevive à tela: sair de Configurações no meio não interrompe o backup. */
+    private val workScope: CoroutineScope,
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private data class Local(val message: String? = null, val pendingImport: BackupInfo? = null, val pendingUri: Uri? = null, val busy: Boolean = false)
@@ -45,7 +48,7 @@ class SettingsViewModel(
 
     private fun run(block: suspend () -> String?) {
         local.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch {
+        workScope.launch {
             val message = try {
                 block()
             } catch (e: BackupException) {

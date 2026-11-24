@@ -9,10 +9,15 @@ import com.paulinwiki.data.backup.BackupManager
 import com.paulinwiki.data.db.WikiDatabase
 import com.paulinwiki.data.images.ImageStore
 import com.paulinwiki.data.settings.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 
 /** Dependências do app, criadas à mão (sem framework de injeção). */
 class AppContainer(val context: Context) {
+    /** Para trabalhos que não podem parar quando a tela fecha (ex.: backup). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val database: WikiDatabase by lazy { WikiDatabase.create(context) }
     val images: ImageStore by lazy { ImageStore(context.filesDir, context.contentResolver) }
     val repository: WikiRepository by lazy { WikiRepository(database, images) }

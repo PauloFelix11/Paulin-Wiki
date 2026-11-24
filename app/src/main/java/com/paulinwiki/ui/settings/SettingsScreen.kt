@@ -52,6 +52,7 @@ fun SettingsRouteScreen() {
             container.backup,
             open = { requireNotNull(resolver.openInputStream(it)) { "Não foi possível abrir o arquivo" } },
             create = { requireNotNull(resolver.openOutputStream(it, "wt")) { "Não foi possível criar o arquivo" } },
+            workScope = container.appScope,
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()

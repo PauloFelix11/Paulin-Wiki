@@ -22,6 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,11 +63,14 @@ class SettingsViewModelTest {
 
     @After fun tearDown() = db.close()
 
+    private val workScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private fun vm() = SettingsViewModel(
         settings,
         BackupManager(db, filesDir, tmp.newFolder()) { 5_000L },
         open = { File(it.path!!).inputStream() },
         create = { File(it.path!!).outputStream() },
+        workScope = workScope,
         today = { LocalDate.of(2026, 11, 24) },
     )
 
@@ -110,6 +120,23 @@ class SettingsViewModelTest {
         File(tmp.root, "b.zip").writeText("corrompido")
         v.confirmImport()
         assertEquals("Arquivo de backup inválido", v.state.first { it.message == "Arquivo de backup inválido" }.message)
+        assertEquals(8, db.articles().allArticles().size)
+    }
+
+    @Test fun import_survivesLeavingTheScreen() = runTest {
+        SampleData.seed(repo, filesDir)
+        val store = ViewModelStore()
+        val v = ViewModelProvider.create(store, viewModelFactory { initializer { vm() } })[SettingsViewModel::class]
+        v.export(uri("b.zip"))
+        v.state.first { it.message == "Backup salvo" }
+        db.articles().deleteAllArticles()
+        v.inspect(uri("b.zip"))
+        v.state.first { it.pendingImport != null }
+        v.confirmImport()
+        store.clear()
+        withContext(Dispatchers.Default) {
+            withTimeout(10_000) { while (db.articles().allArticles().size != 8) delay(50) }
+        }
         assertEquals(8, db.articles().allArticles().size)
     }
 
