@@ -1,0 +1,86 @@
+package com.paulinwiki.ui.list
+
+import androidx.test.core.app.ApplicationProvider
+import com.paulinwiki.data.ArticleDraft
+import com.paulinwiki.data.WikiRepository
+import com.paulinwiki.data.db.Article
+import com.paulinwiki.data.db.WikiDatabase
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Subcategory
+import com.paulinwiki.testing.MainDispatcherRule
+import com.paulinwiki.testing.inMemoryDb
+import com.paulinwiki.testing.testRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class CategoryListViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+    private lateinit var db: WikiDatabase
+    private lateinit var repo: WikiRepository
+    private var now = 1_000L
+
+    @Before fun setUp() {
+        db = inMemoryDb()
+        repo = testRepository(db, ApplicationProvider.getApplicationContext<android.app.Application>().filesDir) { now }
+    }
+
+    @After fun tearDown() = db.close()
+
+    private suspend fun person(title: String, sub: Subcategory) =
+        repo.save(ArticleDraft(Article(category = Category.PESSOA, title = title), setOf(sub), emptyList(), emptyList()))
+
+    private suspend fun media(title: String, rating: Int?) =
+        repo.save(ArticleDraft(Article(category = Category.MIDIA, title = title, ratingTenths = rating), setOf(Subcategory.FILME), emptyList(), emptyList()))
+
+    private suspend fun CategoryListViewModel.titles(n: Int) = state.first { it.items.size == n }.items.map { it.title }
+
+    @Test fun sortAZ_isAccentInsensitive() = runTest {
+        person("Bruno", Subcategory.IFTM)
+        person("Ágata", Subcategory.IFTM)
+        person("carla", Subcategory.UFU)
+        val vm = CategoryListViewModel(repo, Category.PESSOA, null)
+        assertEquals(listOf("Ágata", "Bruno", "carla"), vm.titles(3))
+    }
+
+    @Test fun sortByRating_putsUnratedLast() = runTest {
+        media("Sem nota", null)
+        media("Bom", 70)
+        media("Ótimo", 95)
+        val vm = CategoryListViewModel(repo, Category.MIDIA, null)
+        vm.setSort(SortOrder.NOTA)
+        assertEquals(listOf("Ótimo", "Bom", "Sem nota"), vm.state.first { it.sort == SortOrder.NOTA && it.items.size == 3 }.items.map { it.title })
+    }
+
+    @Test fun sortRecent_newestFirst() = runTest {
+        media("Velho", 50)
+        now = 9_000L
+        media("Novo", 50)
+        val vm = CategoryListViewModel(repo, Category.MIDIA, null)
+        vm.setSort(SortOrder.RECENTES)
+        assertEquals(listOf("Novo", "Velho"), vm.state.first { it.sort == SortOrder.RECENTES && it.items.size == 2 }.items.map { it.title })
+    }
+
+    @Test fun sortOptions_onlyMediaHasRating() {
+        assertEquals(listOf(SortOrder.AZ), CategoryListViewModel(repo, Category.PESSOA, null).state.value.sortOptions)
+        assertEquals(listOf(SortOrder.AZ, SortOrder.NOTA, SortOrder.RECENTES), CategoryListViewModel(repo, Category.MIDIA, null).state.value.sortOptions)
+    }
+
+    @Test fun selectSub_filters() = runTest {
+        person("Ana", Subcategory.IFTM)
+        person("Bia", Subcategory.UFU)
+        val vm = CategoryListViewModel(repo, Category.PESSOA, Subcategory.IFTM)
+        assertEquals(listOf("Ana"), vm.titles(1))
+        vm.selectSub(Subcategory.UFU)
+        assertEquals(listOf("Bia"), vm.state.first { it.sub == Subcategory.UFU && it.items.size == 1 }.items.map { it.title })
+        vm.selectSub(null)
+        assertEquals(listOf("Ana", "Bia"), vm.titles(2))
+    }
+}

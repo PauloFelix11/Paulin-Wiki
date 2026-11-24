@@ -1,0 +1,83 @@
+package com.paulinwiki.ui.list
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Subcategory
+import com.paulinwiki.testing.SampleData
+import com.paulinwiki.testing.capture
+import com.paulinwiki.testing.chip
+import com.paulinwiki.testing.inMemoryDb
+import com.paulinwiki.testing.installSyncImageLoader
+import com.paulinwiki.testing.testRepository
+import com.paulinwiki.ui.theme.PaulinWikiTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class CategoryListScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
+
+    private fun state(category: Category, sort: SortOrder) = runBlocking {
+        val db = inMemoryDb()
+        val repo = testRepository(db, app.filesDir)
+        SampleData.seed(repo, app.filesDir)
+        val items = repo.observeCategory(category, null).first().sortedBy { it.title }
+        ListState(category, null, sort, items, SortOrder.optionsFor(category), loaded = true).also { db.close() }
+    }
+
+    @Test fun list_people() {
+        installSyncImageLoader(app)
+        val s = state(Category.PESSOA, SortOrder.AZ)
+        var selected: Subcategory? = Subcategory.LIVRO
+        var created = false
+        compose.setContent {
+            PaulinWikiTheme(darkTheme = false) {
+                CategoryListScreen(s, onSelectSub = { selected = it }, onSort = {}, onOpen = {}, onCreate = { created = true })
+            }
+        }
+        compose.onNodeWithText("Todos").assertExists()
+        compose.capture("list_people")
+        compose.chip("Família").performClick()
+        assertEquals(Subcategory.FAMILIA, selected)
+        compose.onNodeWithContentDescription("Nova página").performClick()
+        assertEquals(true, created)
+    }
+
+    @Test fun list_media() {
+        installSyncImageLoader(app)
+        compose.setContent {
+            PaulinWikiTheme(darkTheme = false) {
+                CategoryListScreen(state(Category.MIDIA, SortOrder.NOTA), onSelectSub = {}, onSort = {}, onOpen = {}, onCreate = {})
+            }
+        }
+        compose.onNodeWithText("Maior nota").assertExists()
+        compose.onNodeWithText("10,0").assertExists()
+        compose.capture("list_media")
+    }
+
+    @Test fun list_empty() {
+        compose.setContent {
+            PaulinWikiTheme(darkTheme = false) {
+                CategoryListScreen(
+                    ListState(Category.LUGAR, Subcategory.BAIRRO, SortOrder.AZ, emptyList(), SortOrder.optionsFor(Category.LUGAR), loaded = true),
+                    onSelectSub = {}, onSort = {}, onOpen = {}, onCreate = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Nenhuma página aqui ainda").assertExists()
+    }
+}

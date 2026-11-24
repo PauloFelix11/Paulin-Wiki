@@ -23,3 +23,12 @@ fun ComposeContentTestRule.capture(name: String) {
     onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
 }
 
+
+fun ComposeContentTestRule.withRole(label: String, role: androidx.compose.ui.semantics.Role) =
+    onNode(
+        androidx.compose.ui.test.hasText(label) and
+            androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, role),
+    )
+
+/** FilterChip tem papel de Checkbox na semântica. */
+fun ComposeContentTestRule.chip(label: String) = withRole(label, androidx.compose.ui.semantics.Role.Checkbox)

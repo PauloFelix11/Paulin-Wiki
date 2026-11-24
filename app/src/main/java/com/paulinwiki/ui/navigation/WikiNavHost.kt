@@ -9,7 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Subcategory
+import com.paulinwiki.ui.list.CategoryListRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
 
 @Composable
@@ -22,7 +25,15 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 onCreate = { navController.navigate(EditRoute(category = Category.PESSOA.name)) },
             )
         }
-        composable<CategoryRoute> { Placeholder("Categoria") }
+        composable<CategoryRoute> { entry ->
+            val route = entry.toRoute<CategoryRoute>()
+            CategoryListRouteScreen(
+                category = Category.valueOf(route.category),
+                initialSub = route.sub?.let(Subcategory::valueOf),
+                onOpen = { navController.navigate(ArticleRoute(it)) },
+                onCreate = { c, sub -> navController.navigate(EditRoute(category = c.name, sub = sub?.name)) },
+            )
+        }
         composable<ArticleRoute> { Placeholder("Artigo") }
         composable<EditRoute> { Placeholder("Edição") }
         composable<SearchRoute> { Placeholder("Busca") }
