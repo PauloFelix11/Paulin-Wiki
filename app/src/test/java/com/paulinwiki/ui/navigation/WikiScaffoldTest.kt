@@ -35,7 +35,7 @@ class WikiScaffoldTest {
         tab("Lugares").performClick()
         tab("Lugares").assertIsSelected()
         compose.onNodeWithContentDescription("Buscar").performClick()
-        compose.onNodeWithText("Busca").assertExists()
+        compose.onNodeWithText("Buscar na PaulinWiki").assertExists()
         tab("Pessoas").assertDoesNotExist()
     }
 }

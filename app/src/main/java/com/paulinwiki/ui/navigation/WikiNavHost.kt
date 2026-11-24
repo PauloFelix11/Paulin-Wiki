@@ -17,6 +17,7 @@ import com.paulinwiki.ui.article.ArticleRouteScreen
 import com.paulinwiki.ui.edit.CoverSearchSheet
 import com.paulinwiki.ui.edit.EditRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
+import com.paulinwiki.ui.search.SearchRouteScreen
 
 @Composable
 fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -63,7 +64,9 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 coverSheet = { vm, dismiss -> CoverSearchSheet(vm, dismiss) },
             )
         }
-        composable<SearchRoute> { Placeholder("Busca") }
+        composable<SearchRoute> {
+            SearchRouteScreen(onBack = { navController.popBackStack() }, onOpen = { navController.navigate(ArticleRoute(it)) })
+        }
         composable<SettingsRoute> { Placeholder("Configurações") }
     }
 }
