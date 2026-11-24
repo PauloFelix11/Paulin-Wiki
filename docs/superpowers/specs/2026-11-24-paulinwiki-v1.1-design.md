@@ -1,6 +1,6 @@
 # PaulinWiki 1.1 — Design
 
-Data: 2026-11-24 · Status: aguardando aprovação · Base: `2026-11-24-paulinwiki-design.md` (v1.0)
+Data: 2026-11-24 · Status: **aprovado** (Haiku 5.5 como padrão, decisão de Paulin) · Base: `2026-11-24-paulinwiki-design.md` (v1.0)
 
 ## 1. Intenção
 
@@ -122,9 +122,8 @@ Quando todas as fontes de um tipo falham, `CoverSearchViewModel` mostra
 - Seção "Assistente de IA (Claude)":
   - campo da chave da API (mascarado) e link "Como conseguir uma chave"
     (`https://console.anthropic.com/settings/keys`);
-  - escolha do modelo: **Claude Opus 5.5** (`claude-opus-5-5`, padrão, melhor qualidade) ou
-    **Claude Haiku 5.5** (`claude-haiku-5-5`, muito mais barato). A escolha é de Paulin; o padrão
-    segue a recomendação da Anthropic;
+  - escolha do modelo: **Claude Haiku 5.5** (`claude-haiku-5-5`, **padrão**, decisão de Paulin:
+    muito mais barato) ou **Claude Opus 5.5** (`claude-opus-5-5`, melhor qualidade);
   - estimativa de custo: "Cada preenchimento custa cerca de US$ 0,04 a US$ 0,15 com o Opus 5.5 e
     menos de US$ 0,01 com o Haiku 5.5" (preços: Opus 5.5 US$ 4/US$ 20 e Haiku 5.5
     US$ 0,10/US$ 0,50 por milhão de tokens de entrada/saída; busca na web US$ 10 por mil).
@@ -160,8 +159,9 @@ Quando todas as fontes de um tipo falham, `CoverSearchViewModel` mostra
   `AnthropicOkHttpClient.builder().apiKey(chave)`; chamada não-streaming `messages().create`,
   `maxTokens` 16000, modelo das Configurações, raciocínio adaptativo (padrão do modelo; não enviar
   `budget_tokens` nem `disabled`).
-- Ferramentas da chamada: `WebSearchTool20260209` (maxUses 3; só em Lugares, Mídias e busca de
-  capa) e a ferramenta própria **`preencher_campos`** (ou `propor_capas`) com `strict: true` e um
+- Ferramentas da chamada: busca na web (maxUses 3; só em Lugares, Mídias e busca de capa) na
+  versão que o modelo aceita: `WebSearchTool20260209` no Opus 5.5 e a básica
+  `WebSearchTool20250305` no Haiku 5.5, que não aparece na lista da versão nova) e a ferramenta própria **`preencher_campos`** (ou `propor_capas`) com `strict: true` e um
   esquema por categoria, em que todos os campos são strings anuláveis. `tool_choice` automático: a
   instrução diz para chamar a ferramenta exatamente uma vez no final. Se não houver chamada, o app
   tenta uma vez de novo e depois mostra um erro.
@@ -171,9 +171,12 @@ Quando todas as fontes de um tipo falham, `CoverSearchViewModel` mostra
 - Tratar `pause_turn` (continuar a conversa, até 3 vezes), `refusal` ("A IA recusou este pedido"),
   `max_tokens` e erros tipados do SDK: 401 "Chave inválida", 429 "Limite de uso da sua conta
   Anthropic", 529/5xx "Serviço sobrecarregado, tente de novo", rede.
-- Fallback do lado do servidor em caso de recusa (`fallbacks: "default"`, beta
-  `server-side-fallback-2026-07-01`), se o SDK expuser no builder do endpoint beta; caso
-  contrário, sem fallback e com a mensagem de recusa.
+- Fallback do lado do servidor em caso de recusa: **só com o Opus 5.5** (`fallbacks: "default"`,
+  beta `server-side-fallback-2026-07-01`), se o SDK expuser no builder do endpoint beta. O Haiku
+  5.5 não tem fallback de servidor, e o parâmetro não deve ser enviado com ele.
+- O raciocínio adaptativo vem ligado por padrão nos dois modelos: a resposta pode começar com
+  blocos `thinking`, então os blocos são lidos pelo tipo, e na continuação de `pause_turn` o
+  conteúdo do assistente volta inteiro, sem alterações.
 - O cliente HTTP usa OkHttp, como o resto do app; tudo roda fora da thread principal.
 
 ## 9. Testes e verificação
