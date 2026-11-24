@@ -141,7 +141,7 @@ private fun WikiChip(selected: Boolean, label: String, onClick: () -> Unit) {
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = Color.White,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
         ),
     )
 }

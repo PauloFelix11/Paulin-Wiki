@@ -7,7 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = WikiColors.green,
     onPrimary = WikiColors.white,
     primaryContainer = WikiColors.greenLight,
@@ -31,9 +31,9 @@ private val LightColors = lightColorScheme(
     onSecondaryContainer = WikiColors.greenDark,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = WikiColors.green,
-    onPrimary = WikiColors.white,
+internal val DarkColors = darkColorScheme(
+    primary = WikiColors.greenBright,
+    onPrimary = WikiColors.black,
     primaryContainer = WikiColors.greenDark,
     onPrimaryContainer = WikiColors.greenLight,
     secondary = WikiColors.white,

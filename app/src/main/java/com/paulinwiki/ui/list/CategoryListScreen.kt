@@ -57,7 +57,7 @@ private fun WikiFilterChip(selected: Boolean, label: String, onClick: () -> Unit
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = Color.White,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
         ),
     )
 }
@@ -121,7 +121,7 @@ fun CategoryListScreen(
             icon = { Icon(Icons.Filled.Add, null) },
             text = { Text("Nova página") },
             containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = Color.White,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
                 .semantics { contentDescription = "Nova página" },
         )

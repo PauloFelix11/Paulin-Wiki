@@ -50,7 +50,7 @@ fun WikiLogo() {
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = Color.White)) { append("Paulin") }
-            withStyle(SpanStyle(color = WikiColors.green)) { append("Wiki") }
+            withStyle(SpanStyle(color = WikiColors.greenBright)) { append("Wiki") }
         },
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Black,
@@ -118,7 +118,7 @@ fun WikiScaffold(navController: NavHostController) {
                             icon = { Icon(category?.icon() ?: HomeIcon, contentDescription = null) },
                             label = { Text(category?.label ?: "Início") },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Color.White,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                 indicatorColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
                             ),

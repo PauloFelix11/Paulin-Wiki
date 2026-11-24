@@ -39,9 +39,27 @@ class ThemeScreenshotTest {
     }
 
     @Test
-    fun greenMeetsAaContrastOnWhiteAndBlack() {
+    fun greensMeetAaContrastOnWhiteAndBlack() {
         assertTrue(contrast(WikiColors.green, Color.White) >= 4.5)
-        assertTrue(contrast(WikiColors.green, Color.Black) >= 4.5)
+        assertTrue(contrast(WikiColors.greenBright, WikiColors.black) >= 4.5)
+    }
+
+    @Test
+    fun primaryReadableOnEverySurfaceOfBothThemes() {
+        for ((name, scheme) in listOf("claro" to LightColors, "escuro" to DarkColors)) {
+            val surfaces = mapOf(
+                "background" to scheme.background,
+                "surface" to scheme.surface,
+                "surfaceVariant" to scheme.surfaceVariant,
+                "surfaceContainer" to scheme.surfaceContainer,
+            )
+            for ((surfaceName, bg) in surfaces) {
+                val c = contrast(scheme.primary, bg)
+                assertTrue("tema $name: primary sobre $surfaceName = $c", c >= 4.5)
+            }
+            val onPrimary = contrast(scheme.onPrimary, scheme.primary)
+            assertTrue("tema $name: onPrimary sobre primary = $onPrimary", onPrimary >= 4.5)
+        }
     }
 
     @Test
@@ -68,6 +86,6 @@ class ThemeScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
-        assertEquals(WikiColors.green, primary)
+        assertEquals(if (dark) WikiColors.greenBright else WikiColors.green, primary)
     }
 }

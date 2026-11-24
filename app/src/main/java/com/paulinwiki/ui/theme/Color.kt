@@ -4,8 +4,11 @@ import androidx.compose.ui.graphics.Color
 
 /** Paleta da PaulinWiki: verde, branco e preto. */
 object WikiColors {
-    /** Verde com contraste AA (>= 4.5:1) tanto sobre branco quanto sobre preto. */
-    val green = Color(0xFF19873A)
+    /** Verde do tema claro: contraste AA sobre branco e sobre os fundos esverdeados claros. */
+    val green = Color(0xFF157A34)
+
+    /** Verde do tema escuro e de tudo que fica sobre preto (logo, ícone): AA sobre os fundos escuros. */
+    val greenBright = Color(0xFF2BB352)
     val greenLight = Color(0xFFE3F3E7)
     val greenDark = Color(0xFF0F5C26)
     val black = Color(0xFF111111)

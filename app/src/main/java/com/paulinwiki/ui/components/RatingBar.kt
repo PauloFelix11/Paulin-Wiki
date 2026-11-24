@@ -49,6 +49,6 @@ fun RatingBadge(tenths: Int, modifier: Modifier = Modifier) {
             .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
-        Text(Rating.format(tenths), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(Rating.format(tenths), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
