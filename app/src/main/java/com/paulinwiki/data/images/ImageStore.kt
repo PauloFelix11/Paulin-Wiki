@@ -31,8 +31,11 @@ class ImageStore(
 
     fun file(path: String): File = File(filesDir, path)
 
+    /** Só apaga arquivos que estejam dentro de filesDir/images. */
     override fun delete(path: String) {
-        file(path).delete()
+        val target = file(path).canonicalFile
+        val dir = File(filesDir, DIR).canonicalFile
+        if (target.parentFile == dir) target.delete()
     }
 
     private fun process(bytes: ByteArray): String {

@@ -167,6 +167,27 @@ class BackupManagerTest {
         assertTrue(cacheDir.listFiles()!!.none { it.name.startsWith("import-") })
     }
 
+    @Test fun import_rejectsDanglingReference_andDatabaseStillUsable() = runTest {
+        seed()
+        val json = """{"version":1,"exportedAt":1,"articles":[{"id":1,"category":"PESSOA","title":"Ana"}],
+            "subcategories":[{"articleId":1,"subcategory":"IFTM"}],
+            "gallery":[{"id":1,"articleId":99,"path":"images/x.jpg","position":0}],"links":[]}"""
+        assertRejected(zip("data.json" to json))
+        val id = repo.save(ArticleDraft(Article(category = Category.PESSOA, title = "Depois"), setOf(Subcategory.IFTM), emptyList(), emptyList()))
+        assertTrue(id > 0)
+    }
+
+    @Test fun import_rejectsDanglingParent() = runTest {
+        seed()
+        assertRejected(zip("data.json" to """{"version":1,"exportedAt":1,"articles":[{"id":1,"category":"LUGAR","title":"MG","parentId":7}],"subcategories":[],"gallery":[],"links":[]}"""))
+    }
+
+    @Test fun import_rejectsImagePathOutsideImages() = runTest {
+        seed()
+        assertRejected(zip("data.json" to """{"version":1,"exportedAt":1,"articles":[{"id":1,"category":"PESSOA","title":"X","imagePath":"../outside.txt"}],"subcategories":[],"gallery":[],"links":[]}"""))
+        assertRejected(zip("data.json" to """{"version":1,"exportedAt":1,"articles":[{"id":1,"category":"PESSOA","title":"X"}],"subcategories":[],"gallery":[{"id":1,"articleId":1,"path":"images/../../databases/x.db","position":0}],"links":[]}"""))
+    }
+
     @Test fun backupFileName_format() =
         assertEquals("paulinwiki-backup-2026-11-24.zip", backupFileName(LocalDate.of(2026, 11, 24)))
 }

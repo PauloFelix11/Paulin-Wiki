@@ -1,5 +1,6 @@
 package com.paulinwiki.data.backup
 
+import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import com.paulinwiki.data.db.WikiDatabase
 import java.io.File
@@ -10,6 +11,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -82,27 +84,35 @@ class BackupManager(
             }
             val d = data ?: throw BackupException(INVALID)
 
-            db.withTransaction {
-                dao.deleteAllArticles()
-                dao.insertArticles(d.articles)
-                dao.insertAllSubcategories(d.subcategories)
-                dao.insertAllGallery(d.gallery)
-                dao.insertAllLinks(d.links)
+            // Daqui em diante não pode parar no meio: fotos primeiro (nomes únicos, não apagam nada),
+            // depois o banco numa transação, e só então a limpeza das fotos que ficaram sem uso.
+            withContext(NonCancellable) {
+                val imagesDir = File(filesDir, IMAGES).apply { mkdirs() }
+                stagedImages.listFiles()?.forEach { it.copyTo(File(imagesDir, it.name), overwrite = true) }
+                try {
+                    db.withTransaction {
+                        dao.deleteAllArticles()
+                        dao.insertArticles(d.articles)
+                        dao.insertAllSubcategories(d.subcategories)
+                        dao.insertAllGallery(d.gallery)
+                        dao.insertAllLinks(d.links)
+                    }
+                } catch (e: SQLiteException) {
+                    removeUnreferencedImages()
+                    throw BackupException(INVALID)
+                }
+                removeUnreferencedImages()
             }
-            swapImages(stagedImages)
         } finally {
             staging.deleteRecursively()
         }
     }
 
-    private fun swapImages(staged: File) {
-        val current = File(filesDir, IMAGES)
-        val old = File(filesDir, "$IMAGES-old-${System.nanoTime()}")
-        if (current.exists() && !current.renameTo(old)) throw IOException("Não foi possível substituir as imagens")
-        if (!staged.renameTo(current)) {
-            staged.copyRecursively(current, overwrite = true)
-        }
-        old.deleteRecursively()
+    /** Apaga de images/ tudo o que o banco atual não usa. */
+    private suspend fun removeUnreferencedImages() {
+        val used = (dao.allArticles().mapNotNull { it.imagePath } + dao.allGallery().map { it.path })
+            .map { it.removePrefix("$IMAGES/") }.toSet()
+        File(filesDir, IMAGES).listFiles()?.forEach { if (it.name !in used) it.deleteRecursively() }
     }
 
     private fun decode(bytes: ByteArray): BackupData {
@@ -114,7 +124,22 @@ class BackupManager(
             throw BackupException(INVALID)
         }
         if (data.version != BACKUP_VERSION) throw BackupException("Versão de backup não suportada (${data.version})")
+        validate(data)
         return data
+    }
+
+    /** Recusa backups com referências quebradas ou caminhos de imagem fora de images/. */
+    private fun validate(d: BackupData) {
+        val ids = d.articles.map { it.id }
+        val idSet = ids.toSet()
+        val ok = ids.size == idSet.size &&
+            d.articles.all { a -> a.parentId == null || a.parentId in idSet } &&
+            d.subcategories.all { it.articleId in idSet } &&
+            d.gallery.all { it.articleId in idSet } &&
+            d.links.all { it.fromId in idSet && it.toId in idSet } &&
+            d.articles.all { a -> a.imagePath == null || IMAGE_ENTRY.matches(a.imagePath) } &&
+            d.gallery.all { IMAGE_ENTRY.matches(it.path) }
+        if (!ok) throw BackupException(INVALID)
     }
 
     /** Lê as entradas do zip aceitando apenas `data.json` e `images/<nome>`. */

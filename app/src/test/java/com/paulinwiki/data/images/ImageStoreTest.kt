@@ -91,6 +91,14 @@ class ImageStoreTest {
         store.delete("images/nao-existe.jpg")
     }
 
+    @Test fun delete_refusesPathsOutsideImages() = runTest {
+        val secret = File(filesDir, "secret.txt").apply { writeText("x") }
+        store.delete("secret.txt")
+        store.delete("images/../secret.txt")
+        store.delete("../files/secret.txt")
+        assertTrue(secret.exists())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun importBytes_rejectsNonImage() = runTest {
         store.importBytes(Random(1).nextBytes(512))
