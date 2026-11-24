@@ -8,7 +8,7 @@ Tudo fica guardado só no celular, com backup em arquivo `.zip`.
 
 ## Instalar no celular
 
-1. Copie `PaulinWiki-1.0.apk` para o celular e toque nele.
+1. Copie `PaulinWiki-1.0.1.apk` para o celular e toque nele.
 2. Se o Android pedir, permita "instalar apps desconhecidos" para o app que abriu o arquivo
    (Arquivos, Chrome, Drive…).
 3. Versões novas instalam por cima e mantêm os dados, **desde que sejam assinadas com a mesma
