@@ -154,7 +154,7 @@ fun EditArticleScreen(
     onSaved: (Long) -> Unit,
     onSearchCover: (() -> Unit)?,
 ) {
-    val state by vm.state.collectAsStateWithLifecycle()
+    val state = vm.ui
     val people by vm.people.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()

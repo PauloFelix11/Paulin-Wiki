@@ -15,6 +15,7 @@ import com.paulinwiki.testing.MainDispatcherRule
 import com.paulinwiki.testing.inMemoryDb
 import java.io.File
 import androidx.lifecycle.SavedStateHandle
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -239,5 +240,15 @@ class EditArticleViewModelTest {
         assertFalse(s.busy)
         assertTrue(s.dirty)
         assertTrue(s.message!!, s.message!!.startsWith("Não foi possível salvar"))
+    }
+
+    @Test fun uiState_isSnapshotState_updatedSynchronously() = runTest {
+        val v = vm(sub = Subcategory.IFTM)
+        v.loaded()
+        v.update { it.copy(title = "Ação") }
+        assertEquals("Ação", v.ui.draft.article.title)
+        var reads = 0
+        Snapshot.observe(readObserver = { reads++ }) { v.ui }
+        assertTrue(reads > 0)
     }
 }

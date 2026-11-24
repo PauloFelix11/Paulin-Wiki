@@ -1,6 +1,9 @@
 package com.paulinwiki.ui.edit
 
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -71,6 +74,19 @@ class EditArticleViewModel(
     )
     val state: StateFlow<EditState> = _state.asStateFlow()
 
+    /**
+     * O mesmo estado, como estado do Compose: a tela lê daqui para que os campos de texto
+     * vejam cada letra digitada no mesmo quadro (um StateFlow chegaria atrasado e o teclado
+     * poderia perder letras ou pular o cursor).
+     */
+    var ui: EditState by mutableStateOf(_state.value)
+        private set
+
+    private fun setState(transform: (EditState) -> EditState) {
+        _state.update(transform)
+        ui = _state.value
+    }
+
     val people: StateFlow<List<ArticleSummary>> =
         repo.observeCategory(Category.PESSOA, null).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val places: StateFlow<List<ArticleSummary>> =
@@ -85,25 +101,27 @@ class EditArticleViewModel(
         }
         if (restored != null) {
             unsavedImports += restored.unsavedImports
-            _state.value = EditState(
-                ArticleDraft(restored.article, restored.subcategories.toSet(), restored.gallery, restored.linkedPeople),
-                dirty = restored.dirty,
-                loaded = true,
-            )
+            setState {
+                EditState(
+                    ArticleDraft(restored.article, restored.subcategories.toSet(), restored.gallery, restored.linkedPeople),
+                    dirty = restored.dirty,
+                    loaded = true,
+                )
+            }
             if (id != 0L && restored.article.category == Category.LUGAR) {
                 viewModelScope.launch {
                     val excluded = repo.descendantPlaceIds(id) + id
-                    _state.update { it.copy(excludedParentIds = excluded) }
+                    setState { it.copy(excludedParentIds = excluded) }
                 }
             }
         } else if (id != 0L) {
             viewModelScope.launch {
                 val draft = repo.loadDraft(id)
                 if (draft == null) {
-                    _state.update { it.copy(loaded = true, message = "Página não encontrada") }
+                    setState { it.copy(loaded = true, message = "Página não encontrada") }
                 } else {
                     val excluded = if (draft.article.category == Category.LUGAR) repo.descendantPlaceIds(id) + id else emptySet()
-                    _state.update { it.copy(draft = draft, loaded = true, excludedParentIds = excluded) }
+                    setState { it.copy(draft = draft, loaded = true, excludedParentIds = excluded) }
                 }
             }
         }
@@ -121,7 +139,7 @@ class EditArticleViewModel(
     }
 
     private fun mutate(clearErrors: Set<String> = emptySet(), transform: (ArticleDraft) -> ArticleDraft) {
-        _state.update { it.copy(draft = transform(it.draft), dirty = true, errors = it.errors - clearErrors) }
+        setState { it.copy(draft = transform(it.draft), dirty = true, errors = it.errors - clearErrors) }
         persist()
     }
 
@@ -142,16 +160,16 @@ class EditArticleViewModel(
     }
 
     private fun importing(block: suspend () -> Unit) {
-        _state.update { it.copy(busy = true, message = null) }
+        setState { it.copy(busy = true, message = null) }
         viewModelScope.launch {
             try {
                 block()
             } catch (e: IllegalArgumentException) {
-                _state.update { it.copy(message = e.message ?: "Formato de imagem não suportado") }
+                setState { it.copy(message = e.message ?: "Formato de imagem não suportado") }
             } catch (e: java.io.IOException) {
-                _state.update { it.copy(message = "Não foi possível ler a imagem") }
+                setState { it.copy(message = "Não foi possível ler a imagem") }
             } finally {
-                _state.update { it.copy(busy = false) }
+                setState { it.copy(busy = false) }
             }
         }
     }
@@ -223,10 +241,10 @@ class EditArticleViewModel(
         if (s.busy || !s.loaded) return null
         val errors = validate(s)
         if (errors.isNotEmpty()) {
-            _state.update { it.copy(errors = errors) }
+            setState { it.copy(errors = errors) }
             return null
         }
-        _state.update { it.copy(busy = true, message = null) }
+        setState { it.copy(busy = true, message = null) }
         val clean = s.draft.copy(
             article = s.draft.article.copy(
                 title = s.draft.article.title.trim(),
@@ -237,11 +255,11 @@ class EditArticleViewModel(
             repo.save(clean)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            _state.update { it.copy(busy = false, message = "Não foi possível salvar: ${e.message ?: e::class.simpleName}") }
+            setState { it.copy(busy = false, message = "Não foi possível salvar: ${e.message ?: e::class.simpleName}") }
             return null
         }
         unsavedImports.clear()
-        _state.update { it.copy(busy = false, dirty = false, draft = clean.copy(article = clean.article.copy(id = savedId))) }
+        setState { it.copy(busy = false, dirty = false, draft = clean.copy(article = clean.article.copy(id = savedId))) }
         savedState.remove<String>(KEY_DRAFT)
         return savedId
     }

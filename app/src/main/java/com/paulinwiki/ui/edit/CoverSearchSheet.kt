@@ -60,7 +60,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
     val container = appContainer()
     val vm = viewModel { CoverSearchViewModel(container.coverSearch, container.http::getBytes, container.images) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val edit by editVm.state.collectAsStateWithLifecycle()
+    val edit = editVm.ui
     val sub = edit.draft.subcategories.firstOrNull()
     var query by remember { mutableStateOf(edit.draft.article.title) }
     var downloading by remember { mutableStateOf(false) }
