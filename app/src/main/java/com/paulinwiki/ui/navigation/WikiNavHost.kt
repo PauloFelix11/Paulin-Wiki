@@ -14,6 +14,7 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.list.CategoryListRouteScreen
 import com.paulinwiki.ui.article.ArticleRouteScreen
+import com.paulinwiki.ui.edit.CoverSearchSheet
 import com.paulinwiki.ui.edit.EditRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
 
@@ -59,6 +60,7 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                         navController.popBackStack()
                     }
                 },
+                coverSheet = { vm, dismiss -> CoverSearchSheet(vm, dismiss) },
             )
         }
         composable<SearchRoute> { Placeholder("Busca") }

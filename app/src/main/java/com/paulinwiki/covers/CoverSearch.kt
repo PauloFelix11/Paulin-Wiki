@@ -5,7 +5,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-data class CoverSearchResult(val results: List<CoverResult>, val failedSources: List<String>)
+data class CoverSearchResult(
+    val results: List<CoverResult>,
+    val failedSources: List<String>,
+    val sources: List<String> = emptyList(),
+) {
+    val allFailed: Boolean get() = sources.isNotEmpty() && failedSources.size == sources.size
+}
 
 /** Consulta, em paralelo, as fontes de capa do tipo de mídia. Uma fonte com erro não derruba as outras. */
 class CoverSearch(
@@ -31,6 +37,6 @@ class CoverSearch(
         }.awaitAll()
         val results = outcomes.flatMap { it.second.getOrDefault(emptyList()) }.distinctBy { it.imageUrl }
         val failed = outcomes.filter { it.second.isFailure }.map { it.first }
-        CoverSearchResult(results, failed)
+        CoverSearchResult(results, failed, sources.map { it.name })
     }
 }

@@ -1,0 +1,164 @@
+package com.paulinwiki.ui.edit
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.SubcomposeAsyncImage
+import com.paulinwiki.covers.CoverResult
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.InfoLinks
+import com.paulinwiki.ui.appContainer
+import com.paulinwiki.ui.components.icon
+import com.paulinwiki.ui.openExternal
+import kotlinx.coroutines.launch
+
+/** Janela de busca de capa pelo nome, aberta a partir da edição de uma mídia. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
+    val container = appContainer()
+    val vm = viewModel { CoverSearchViewModel(container.coverSearch, container.http::getBytes, container.images) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val edit by editVm.state.collectAsStateWithLifecycle()
+    val sub = edit.draft.subcategories.firstOrNull()
+    var query by remember { mutableStateOf(edit.draft.article.title) }
+    var downloading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) { editVm.setProfileImage(uri); onDismiss() }
+    }
+
+    LaunchedEffect(Unit) { if (sub != null) vm.query(sub, query) }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Box {
+            CoverSearchContent(
+                query = query,
+                onQueryChange = { query = it },
+                onSearch = { if (sub != null) vm.query(sub, query) },
+                state = if (sub == null) CoverUiState.Error("Escolha o tipo de mídia primeiro") else state,
+                onPick = { result ->
+                    downloading = true
+                    scope.launch {
+                        val path = vm.choose(result)
+                        downloading = false
+                        if (path != null) { editVm.applyCover(result, path); onDismiss() }
+                    }
+                },
+                onImageSearch = { if (sub != null) openExternal(context, InfoLinks.imageSearch(sub, query)) },
+                onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            )
+            if (downloading) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
+    }
+}
+
+@Composable
+fun CoverSearchContent(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    state: CoverUiState,
+    onPick: (CoverResult) -> Unit,
+    onImageSearch: () -> Unit,
+    onGallery: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Buscar capa", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            label = { Text("Nome em português ou inglês") },
+            singleLine = true,
+            trailingIcon = { IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Buscar") } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        when (state) {
+            CoverUiState.Idle -> Text("Digite o nome e toque na lupa.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CoverUiState.Loading -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is CoverUiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
+            is CoverUiState.Results -> {
+                if (state.failedSources.isNotEmpty()) {
+                    Text(
+                        "Algumas fontes não responderam: ${state.failedSources.joinToString(", ")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (state.items.isEmpty()) {
+                    Text("Nada encontrado. Tente o nome original ou em inglês.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(420.dp),
+                    ) {
+                        items(state.items, key = { it.imageUrl }) { r ->
+                            Column(Modifier.clickable { onPick(r) }) {
+                                SubcomposeAsyncImage(
+                                    model = r.imageUrl,
+                                    contentDescription = r.title,
+                                    contentScale = ContentScale.Crop,
+                                    loading = { Box(Modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) { CircularProgressIndicator() } },
+                                    error = { Box(Modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) { Icon(Category.MIDIA.icon(), null) } },
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
+                                )
+                                Text(r.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOfNotNull(r.year, r.source).joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = onImageSearch, modifier = Modifier.fillMaxWidth()) { Text("Buscar no Google Imagens") }
+        OutlinedButton(onClick = onGallery, modifier = Modifier.fillMaxWidth()) { Text("Escolher da galeria") }
+    }
+}
