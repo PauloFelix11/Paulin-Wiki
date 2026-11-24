@@ -14,6 +14,7 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.list.CategoryListRouteScreen
 import com.paulinwiki.ui.article.ArticleRouteScreen
+import com.paulinwiki.ui.edit.EditRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
 
 @Composable
@@ -44,7 +45,22 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 onOpenCategory = { c, sub -> navController.navigate(CategoryRoute(c.name, sub?.name)) },
             )
         }
-        composable<EditRoute> { Placeholder("Edição") }
+        composable<EditRoute> { entry ->
+            val route = entry.toRoute<EditRoute>()
+            EditRouteScreen(
+                id = route.id,
+                category = route.category.takeIf { it.isNotEmpty() }?.let(Category::valueOf),
+                initialSub = route.sub?.let(Subcategory::valueOf),
+                onCancel = { navController.popBackStack() },
+                onSaved = { id, isNew ->
+                    if (isNew) {
+                        navController.navigate(ArticleRoute(id)) { popUpTo<EditRoute> { inclusive = true } }
+                    } else {
+                        navController.popBackStack()
+                    }
+                },
+            )
+        }
         composable<SearchRoute> { Placeholder("Busca") }
         composable<SettingsRoute> { Placeholder("Configurações") }
     }

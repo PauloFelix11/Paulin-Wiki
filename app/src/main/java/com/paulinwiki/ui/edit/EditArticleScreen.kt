@@ -1,0 +1,383 @@
+package com.paulinwiki.ui.edit
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.paulinwiki.data.db.Article
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.MediaLabels
+import com.paulinwiki.domain.MediaStatus
+import com.paulinwiki.domain.Subcategory
+import com.paulinwiki.ui.appContainer
+import com.paulinwiki.ui.components.WikiImage
+import com.paulinwiki.ui.components.icon
+import com.paulinwiki.ui.components.imageAspectFor
+import com.paulinwiki.ui.components.wikiHeaderColor
+import kotlinx.coroutines.launch
+
+@Composable
+fun EditRouteScreen(
+    id: Long,
+    category: Category?,
+    initialSub: Subcategory?,
+    onCancel: () -> Unit,
+    onSaved: (id: Long, isNew: Boolean) -> Unit,
+    coverSheet: (@Composable (vm: EditArticleViewModel, onDismiss: () -> Unit) -> Unit)? = null,
+) {
+    val container = appContainer()
+    val vm = viewModel(key = "edit-$id-${category?.name}-${initialSub?.name}") {
+        EditArticleViewModel(container.repository, container.images, id, category, initialSub)
+    }
+    var showCover by remember { mutableStateOf(false) }
+    EditArticleScreen(vm, onCancel, onSaved = { onSaved(it, id == 0L) }, onSearchCover = coverSheet?.let { { showCover = true } })
+    if (showCover && coverSheet != null) coverSheet(vm) { showCover = false }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(text, style = MaterialTheme.typography.titleLarge)
+        HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun Field(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    error: String? = null,
+    hint: String? = null,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = (error ?: hint)?.let { { Text(it) } },
+        singleLine = singleLine,
+        minLines = minLines,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, keyboardType = keyboardType),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun LongField(label: String, value: String, onChange: (String) -> Unit, hint: String? = null) =
+    Field(label, value, onChange, hint = hint, singleLine = false, minLines = 3)
+
+@Composable
+private fun WikiChip(selected: Boolean, label: String, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = Color.White,
+        ),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun EditArticleScreen(
+    vm: EditArticleViewModel,
+    onCancel: () -> Unit,
+    onSaved: (Long) -> Unit,
+    onSearchCover: (() -> Unit)?,
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val people by vm.people.collectAsStateWithLifecycle()
+    val places by vm.places.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    var pickPeople by remember { mutableStateOf(false) }
+    var pickPlace by remember { mutableStateOf(false) }
+
+    val a = state.draft.article
+    val category = a.category
+    val sub = state.draft.subcategories.firstOrNull()
+    val update: ((Article) -> Article) -> Unit = vm::update
+
+    val profilePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(vm::setProfileImage)
+    }
+    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
+        if (uris.isNotEmpty()) vm.addGallery(uris)
+    }
+    val imageOnly = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+
+    val cancel = {
+        if (state.dirty) confirmDiscard = true else { vm.discard(); onCancel() }
+    }
+    BackHandler(onBack = cancel)
+
+    LaunchedEffect(state.message) {
+        state.message?.let { snackbar.showSnackbar(it) }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(if (state.isNew) "Nova página" else "Editar página") },
+                navigationIcon = {
+                    IconButton(onClick = cancel) { Icon(Icons.Filled.Close, contentDescription = "Cancelar") }
+                },
+                actions = {
+                    TextButton(
+                        enabled = !state.busy && state.loaded,
+                        onClick = { scope.launch { vm.save()?.let(onSaved) } },
+                    ) { Text("Salvar", color = Color.White) }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = wikiHeaderColor(),
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+            Field(
+                label = if (category == Category.PESSOA) "Nome (título da página)" else "Título",
+                value = a.title,
+                onChange = { v -> update { it.copy(title = v) } },
+                error = state.errors["title"],
+            )
+
+            Text(
+                if (category == Category.PESSOA) "Grupos" else "Tipo",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Subcategory.of(category).forEach { s ->
+                    WikiChip(s in state.draft.subcategories, s.label) { vm.toggleSub(s) }
+                }
+            }
+            state.errors["subcategories"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+
+            // Imagem principal
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WikiImage(
+                    a.imagePath,
+                    category.icon(),
+                    Modifier.width(96.dp).aspectRatio(imageAspectFor(category)).clip(RoundedCornerShape(8.dp)),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(onClick = { profilePicker.launch(imageOnly) }) {
+                        Text(if (category == Category.PESSOA) "Escolher foto de perfil" else if (category == Category.MIDIA) "Escolher da galeria" else "Escolher foto")
+                    }
+                    if (category == Category.MIDIA) {
+                        OutlinedButton(onClick = { onSearchCover?.invoke() }, enabled = onSearchCover != null) {
+                            Icon(Icons.Filled.Search, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Buscar capa")
+                        }
+                    }
+                    if (a.imagePath != null) TextButton(onClick = vm::removeProfileImage) { Text("Remover imagem") }
+                }
+            }
+
+            when (category) {
+                Category.PESSOA -> {
+                    SectionTitle("Informações básicas")
+                    Field("Nome completo", a.fullName, { v -> update { it.copy(fullName = v) } })
+                    Field("Apelido(s)", a.nicknames, { v -> update { it.copy(nicknames = v) } })
+                    Field(
+                        "Aniversário", a.birthday, { v -> update { it.copy(birthday = v) } },
+                        error = state.errors["birthday"], placeholder = "dd/mm/aaaa", hint = "O ano é opcional",
+                        keyboardType = KeyboardType.Number,
+                    )
+                    Field("Cidade natal", a.hometown, { v -> update { it.copy(hometown = v) } })
+                    Field("Ocupação", a.occupation, { v -> update { it.copy(occupation = v) } })
+                    Field("Relação comigo", a.relationship, { v -> update { it.copy(relationship = v) } }, placeholder = "amigo, prima, colega…")
+                    Field("Primeira aparição", a.firstAppearance, { v -> update { it.copy(firstAppearance = v) } }, hint = "Quando e onde vocês se conheceram", singleLine = false)
+                }
+                Category.LUGAR -> {
+                    SectionTitle("Informações")
+                    Text("Localizado em", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = { pickPlace = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(places.firstOrNull { it.id == a.parentId }?.title ?: "Nenhum")
+                    }
+                    Field("Endereço", a.address, { v -> update { it.copy(address = v) } }, hint = "Usado no botão “Abrir no Maps”")
+                    Field("Primeira visita", a.firstVisit, { v -> update { it.copy(firstVisit = v) } })
+                }
+                Category.MIDIA -> {
+                    SectionTitle("Informações")
+                    Field("Título original", a.originalTitle, { v -> update { it.copy(originalTitle = v) } })
+                    Field("Ano", a.year, { v -> update { it.copy(year = v) } }, keyboardType = KeyboardType.Number)
+                    Field("Gênero", a.genre, { v -> update { it.copy(genre = v) } })
+                    Field(sub?.let(MediaLabels::creator) ?: "Criador", a.creator, { v -> update { it.copy(creator = v) } })
+                    if (sub != null && MediaLabels.hasPlatform(sub)) {
+                        Field("Plataforma", a.platform, { v -> update { it.copy(platform = v) } }, hint = "Onde joguei")
+                    }
+                    Text("Status", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MediaStatus.entries.forEach { st ->
+                            WikiChip(a.status == st, st.label) { update { it.copy(status = if (it.status == st) null else st) } }
+                        }
+                    }
+                    Field("Consumido em", a.consumedAt, { v -> update { it.copy(consumedAt = v) } }, placeholder = "ex.: março de 2023")
+                    Text("Nota", style = MaterialTheme.typography.titleMedium)
+                    RatingInput(a.ratingTenths, onChange = { v -> update { it.copy(ratingTenths = v) } })
+                }
+            }
+
+            SectionTitle("Texto")
+            LongField(
+                when (category) {
+                    Category.PESSOA -> "Descrição"
+                    Category.LUGAR -> "Descrição geral"
+                    Category.MIDIA -> "Sinopse / descrição"
+                },
+                a.description, { v -> update { it.copy(description = v) } },
+            )
+            LongField("Sentimentos", a.feelings, { v -> update { it.copy(feelings = v) } })
+            LongField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, hint = "Uma curiosidade por linha")
+
+            if (category == Category.MIDIA && sub != null) {
+                SectionTitle("Minha experiência")
+                LongField(MediaLabels.favorites(sub), a.favorites, { v -> update { it.copy(favorites = v) } })
+                LongField(MediaLabels.moment(sub), a.favoriteMoment, { v -> update { it.copy(favoriteMoment = v) } })
+                Text("Pessoas que me lembram", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.draft.linkedPeople.mapNotNull { id -> people.firstOrNull { it.id == id } }.forEach { p ->
+                        AssistChip(
+                            onClick = { vm.setLinkedPeople(state.draft.linkedPeople - p.id) },
+                            label = { Text(p.title) },
+                            leadingIcon = { WikiImage(p.imagePath, Category.PESSOA.icon(), Modifier.size(24.dp).clip(CircleShape)) },
+                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Remover ${p.title}", Modifier.size(16.dp)) },
+                        )
+                    }
+                    OutlinedButton(onClick = { pickPeople = true }) {
+                        Icon(Icons.Filled.Add, null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Escolher pessoas")
+                    }
+                }
+            }
+
+            if (category != Category.MIDIA) {
+                SectionTitle("Galeria")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.draft.gallery.forEachIndexed { i, path ->
+                        Box {
+                            WikiImage(path, Icons.Filled.Face, Modifier.size(96.dp).clip(RoundedCornerShape(6.dp)))
+                            IconButton(
+                                onClick = { vm.removeGallery(i) },
+                                modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                            ) { Icon(Icons.Filled.Close, contentDescription = "Remover foto ${i + 1}", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { galleryPicker.launch(imageOnly) }) {
+                    Icon(Icons.Filled.Add, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Adicionar fotos")
+                }
+                Field(
+                    "Álbum no Google Fotos", a.googlePhotosUrl.orEmpty(),
+                    { v -> update { it.copy(googlePhotosUrl = v) } },
+                    error = state.errors["googlePhotosUrl"],
+                    hint = "Cole o link de um álbum compartilhado",
+                    keyboardType = KeyboardType.Uri,
+                )
+            }
+            Spacer(Modifier.size(48.dp))
+        }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Descartar alterações?") },
+            text = { Text("O que você mudou nesta página será perdido.") },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard(); onCancel() }) { Text("Descartar") } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Continuar editando") } },
+        )
+    }
+    if (pickPeople) {
+        PersonPickerDialog(people, state.draft.linkedPeople, onConfirm = { vm.setLinkedPeople(it); pickPeople = false }, onDismiss = { pickPeople = false })
+    }
+    if (pickPlace) {
+        PlacePickerDialog(
+            places, state.excludedParentIds, a.parentId,
+            onPick = { id -> update { it.copy(parentId = id) }; pickPlace = false },
+            onDismiss = { pickPlace = false },
+        )
+    }
+}
