@@ -10,6 +10,7 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.list.CategoryListRouteScreen
 import com.paulinwiki.ui.article.ArticleRouteScreen
+import com.paulinwiki.ui.edit.AiFillSheet
 import com.paulinwiki.ui.edit.CoverSearchSheet
 import com.paulinwiki.ui.edit.EditRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
@@ -59,6 +60,8 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                     }
                 },
                 coverSheet = { vm, dismiss -> CoverSearchSheet(vm, dismiss) },
+                aiSheet = { vm, dismiss -> AiFillSheet(vm, dismiss) },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
             )
         }
         composable<SearchRoute> {

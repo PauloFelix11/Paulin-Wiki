@@ -85,14 +85,33 @@ fun EditRouteScreen(
     onCancel: () -> Unit,
     onSaved: (id: Long, isNew: Boolean) -> Unit,
     coverSheet: (@Composable (vm: EditArticleViewModel, onDismiss: () -> Unit) -> Unit)? = null,
+    aiSheet: (@Composable (vm: EditArticleViewModel, onDismiss: () -> Unit) -> Unit)? = null,
+    onOpenSettings: () -> Unit = {},
 ) {
     val container = appContainer()
     val vm = viewModel(key = "edit-$id-${category?.name}-${initialSub?.name}") {
         EditArticleViewModel(container.repository, container.images, id, category, initialSub, createSavedStateHandle())
     }
     var showCover by remember { mutableStateOf(false) }
-    EditArticleScreen(vm, onCancel, onSaved = { onSaved(it, id == 0L) }, onSearchCover = coverSheet?.let { { showCover = true } })
+    var showAi by remember { mutableStateOf(false) }
+    var askForKey by remember { mutableStateOf(false) }
+    val anthropicKey by container.settings.anthropicKey.collectAsStateWithLifecycle(initialValue = null)
+    EditArticleScreen(
+        vm, onCancel, onSaved = { onSaved(it, id == 0L) },
+        onSearchCover = coverSheet?.let { { showCover = true } },
+        onAiFill = aiSheet?.let { { if (anthropicKey != null) showAi = true else askForKey = true } },
+    )
     if (showCover && coverSheet != null) coverSheet(vm) { showCover = false }
+    if (showAi && aiSheet != null) aiSheet(vm) { showAi = false }
+    if (askForKey) {
+        AlertDialog(
+            onDismissRequest = { askForKey = false },
+            title = { Text("Configure a IA") },
+            text = { Text("Para usar o “Preencher com IA”, cadastre a chave da API da Anthropic em Configurações.") },
+            confirmButton = { TextButton(onClick = { askForKey = false; onOpenSettings() }) { Text("Abrir Configurações") } },
+            dismissButton = { TextButton(onClick = { askForKey = false }) { Text("Agora não") } },
+        )
+    }
 }
 
 @Composable
@@ -153,6 +172,7 @@ fun EditArticleScreen(
     onCancel: () -> Unit,
     onSaved: (Long) -> Unit,
     onSearchCover: (() -> Unit)?,
+    onAiFill: (() -> Unit)? = null,
 ) {
     val state = vm.ui
     val people by vm.people.collectAsStateWithLifecycle()
@@ -219,6 +239,9 @@ fun EditArticleScreen(
                 onChange = { v -> update { it.copy(title = v) } },
                 error = state.errors["title"],
             )
+            if (onAiFill != null) {
+                OutlinedButton(onClick = onAiFill, modifier = Modifier.fillMaxWidth()) { Text("✨ Preencher com IA") }
+            }
 
             Text(
                 if (category == Category.PESSOA) "Grupos" else "Tipo",

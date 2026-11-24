@@ -1,0 +1,84 @@
+package com.paulinwiki.ui.edit
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.paulinwiki.ai.AiError
+import com.paulinwiki.ai.AiField
+import com.paulinwiki.ai.AiFields
+import com.paulinwiki.ai.AiFiller
+import com.paulinwiki.data.db.Article
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Subcategory
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PreviewItem(val field: AiField, val current: String, val proposed: String, val selected: Boolean)
+
+sealed interface AiFillState {
+    data class Input(val notes: String, val error: String? = null) : AiFillState
+    data object Loading : AiFillState
+    data class Preview(val items: List<PreviewItem>, val replaceFilled: Boolean, val costUsd: Double) : AiFillState
+}
+
+/** Janela "Preencher com IA": anotações → chamada → prévia campo a campo → aplicar no formulário. */
+class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
+    private val _state = MutableStateFlow<AiFillState>(AiFillState.Input(""))
+    val state: StateFlow<AiFillState> = _state.asStateFlow()
+    private var notes = ""
+
+    fun setNotes(text: String) {
+        notes = text
+        _state.value = AiFillState.Input(text)
+    }
+
+    fun run(article: Article, sub: Subcategory?) {
+        if (_state.value is AiFillState.Loading) return
+        if (article.category == Category.PESSOA && notes.isBlank()) {
+            _state.value = AiFillState.Input(notes, AiError.MissingNotes().message)
+            return
+        }
+        _state.value = AiFillState.Loading
+        viewModelScope.launch {
+            _state.value = try {
+                val result = filler.fill(article, sub, notes)
+                val items = AiFields.forArticle(article.category, sub).mapNotNull { f ->
+                    val proposed = result.values[f.key]?.trim().orEmpty()
+                    val current = f.get(article)
+                    if (proposed.isEmpty() || proposed == current.trim()) null
+                    else PreviewItem(f, current, proposed, selected = current.isBlank())
+                }
+                AiFillState.Preview(items, replaceFilled = false, costUsd = result.costUsd)
+            } catch (e: AiError) {
+                AiFillState.Input(notes, e.message)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                AiFillState.Input(notes, "Algo deu errado: ${e.message ?: e::class.simpleName}")
+            }
+        }
+    }
+
+    private fun updatePreview(transform: (AiFillState.Preview) -> AiFillState.Preview) =
+        _state.update { if (it is AiFillState.Preview) transform(it) else it }
+
+    fun toggle(key: String) = updatePreview { p ->
+        p.copy(items = p.items.map { if (it.field.key == key) it.copy(selected = !it.selected) else it })
+    }
+
+    fun setReplaceFilled(on: Boolean) = updatePreview { p ->
+        p.copy(replaceFilled = on, items = p.items.map { it.copy(selected = on || it.current.isBlank()) })
+    }
+
+    /** Aplica os valores marcados. Só campos de texto: nunca ligações, foto nem grupos. */
+    fun applyTo(article: Article): Article {
+        val p = _state.value as? AiFillState.Preview ?: return article
+        return p.items.filter { it.selected }.fold(article) { a, item -> item.field.set(a, item.proposed) }
+    }
+
+    fun backToNotes() {
+        _state.value = AiFillState.Input(notes)
+    }
+}
