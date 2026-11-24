@@ -1,0 +1,13 @@
+package com.paulinwiki.domain
+
+/** O mínimo de um artigo para listas, cards e o artigo do dia. */
+data class ArticleSummary(
+    val id: Long,
+    val category: Category,
+    val title: String,
+    val imagePath: String?,
+    val subcategories: List<Subcategory>,
+    val ratingTenths: Int?,
+    val excerpt: String,
+    val updatedAt: Long,
+)
