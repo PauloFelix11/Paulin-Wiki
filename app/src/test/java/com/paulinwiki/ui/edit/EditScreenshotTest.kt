@@ -61,7 +61,7 @@ class EditScreenshotTest {
         compose.onNodeWithText("Personagens favoritos").assertExists()
         compose.onNodeWithText("Momento favorito").assertExists()
         compose.onNodeWithText("8,7").assertExists()
-        compose.onNodeWithText("Buscar capa").assertExists()
+        compose.onNodeWithText("Buscar capa e dados").assertExists()
     }
 
     @Test fun edit_place() {

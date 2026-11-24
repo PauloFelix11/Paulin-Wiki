@@ -52,10 +52,11 @@ class CoverSearchViewModelTest {
         download: suspend (String) -> ByteArray = { throw IOException() },
         error: (String) -> Throwable = { IOException("falha simulada") },
         online: Boolean = true,
+        details: suspend (CoverResult) -> com.paulinwiki.covers.MediaDetails? = { null },
     ) = CoverSearchViewModel(
         CoverSearch(FakeFetcher(rules, error), retryDelay = {}) { key },
         download, images(),
-        hasTmdbKey = { key != null }, isOnline = { online },
+        hasTmdbKey = { key != null }, isOnline = { online }, details = details,
     )
 
     private suspend fun CoverSearchViewModel.settled() = state.first { it !is CoverUiState.Loading && it !is CoverUiState.Idle }
@@ -129,14 +130,35 @@ class CoverSearchViewModelTest {
             Bitmap.createBitmap(30, 45, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
         }.toByteArray()
         val v = vm(wiki, download = { png })
-        val path = v.choose(CoverResult("https://x/y.jpg", "T", null, null, null, "Wikipédia"))
-        assertTrue(path!!, Regex("^images/[0-9a-f-]{36}\\.jpg$").matches(path))
+        val path = v.choose(CoverResult("https://x/y.jpg", "T", null, null, null, "Wikipédia"), useCover = true)!!.imagePath!!
+        assertTrue(path, Regex("^images/[0-9a-f-]{36}\\.jpg$").matches(path))
     }
 
     @Test fun choose_failureReturnsNullWithMessage() = runTest {
         val v = vm(wiki)
-        assertNull(v.choose(CoverResult("https://x/y.jpg", "T", null, null, null, "Wikipédia")))
+        assertNull(v.choose(CoverResult("https://x/y.jpg", "T", null, null, null, "Wikipédia"), useCover = true))
         assertEquals(CoverUiState.Error("Não foi possível baixar a imagem"), v.state.value)
+    }
+
+    @Test fun choose_detailsFail_keepsCoverAndFlags() = runTest {
+        val png = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(30, 45, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        val v = vm(wiki, download = { png }, details = { throw IOException("fora do ar") })
+        val chosen = v.choose(CoverResult("https://x/y.jpg", "T", null, null, null, "Steam", sourceId = "1"), useCover = true)!!
+        assertTrue(chosen.imagePath != null)
+        assertNull(chosen.details)
+        assertTrue(chosen.detailsFailed)
+    }
+
+    @Test fun choose_withoutCover_skipsDownload() = runTest {
+        var downloaded = false
+        val v = vm(wiki, download = { downloaded = true; ByteArray(0) }, details = { com.paulinwiki.covers.MediaDetails(genre = "Ação") })
+        val chosen = v.choose(CoverResult("https://x/y.jpg", "T", null, null, null, "Steam", sourceId = "1"), useCover = false)!!
+        assertFalse(downloaded)
+        assertNull(chosen.imagePath)
+        assertEquals("Ação", chosen.details!!.genre)
+        assertFalse(chosen.detailsFailed)
     }
 
     @Test fun cover_sheet_results() {

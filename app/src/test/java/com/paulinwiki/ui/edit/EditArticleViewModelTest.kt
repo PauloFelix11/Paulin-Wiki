@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.paulinwiki.covers.CoverResult
+import com.paulinwiki.covers.MediaDetails
+import com.paulinwiki.domain.MediaStatus
 import com.paulinwiki.data.ArticleDraft
 import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.data.db.Article
@@ -250,5 +252,45 @@ class EditArticleViewModelTest {
         var reads = 0
         Snapshot.observe(readObserver = { reads++ }) { v.ui }
         assertTrue(reads > 0)
+    }
+
+    private val film = CoverResult("u", "Cidade de Deus", "2002", "Cidade de Deus", "Fernando Meirelles", "TMDB", 598)
+
+    @Test fun applyChoice_fillsOnlyEmptyPublicFields() = runTest {
+        val v = vm(c = Category.MIDIA, sub = Subcategory.FILME)
+        v.loaded()
+        v.update { it.copy(title = "Cidade de Deus", year = "2003", feelings = "x", ratingTenths = 87, status = MediaStatus.CONCLUIDO) }
+        v.applyChoice(film, "images/c.jpg", MediaDetails(description = "Sinopse", genre = "Drama", creator = "F. Meirelles", year = "2002"))
+        val a = v.state.value.draft.article
+        assertEquals("2003", a.year)
+        assertEquals("Drama", a.genre)
+        assertEquals("F. Meirelles", a.creator)
+        assertEquals("Sinopse", a.description)
+        assertEquals("Cidade de Deus", a.originalTitle)
+        assertEquals("x", a.feelings)
+        assertEquals(87, a.ratingTenths)
+        assertEquals(MediaStatus.CONCLUIDO, a.status)
+        assertEquals(598L, a.tmdbId)
+        assertEquals("images/c.jpg", a.imagePath)
+    }
+
+    @Test fun applyChoice_withoutImage_keepsCurrentImage() = runTest {
+        val v = vm(c = Category.MIDIA, sub = Subcategory.FILME)
+        v.loaded()
+        v.update { it.copy(title = "X", imagePath = "images/old.jpg") }
+        v.applyChoice(film, null, MediaDetails(genre = "Drama"))
+        assertEquals("images/old.jpg", v.state.value.draft.article.imagePath)
+        assertEquals("Drama", v.state.value.draft.article.genre)
+    }
+
+    @Test fun applyChoice_platformOnlyForGames() = runTest {
+        val f = vm(c = Category.MIDIA, sub = Subcategory.FILME)
+        f.loaded()
+        f.applyChoice(film, null, MediaDetails(platform = "Windows"))
+        assertEquals("", f.state.value.draft.article.platform)
+        val g = vm(c = Category.MIDIA, sub = Subcategory.JOGO)
+        g.loaded()
+        g.applyChoice(film.copy(source = "Steam"), null, MediaDetails(platform = "Windows, Mac"))
+        assertEquals("Windows, Mac", g.state.value.draft.article.platform)
     }
 }

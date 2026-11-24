@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paulinwiki.covers.CoverResult
 import com.paulinwiki.covers.CoverSearch
+import com.paulinwiki.covers.MediaDetails
 import com.paulinwiki.covers.SourceFailure
 import com.paulinwiki.covers.failureSummary
 import com.paulinwiki.data.images.ImageStore
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+data class Chosen(val imagePath: String?, val details: MediaDetails?, val detailsFailed: Boolean)
 
 sealed interface CoverUiState {
     data object Idle : CoverUiState
@@ -27,6 +30,7 @@ class CoverSearchViewModel(
     private val images: ImageStore,
     private val hasTmdbKey: suspend () -> Boolean = { false },
     private val isOnline: () -> Boolean = { true },
+    private val details: suspend (CoverResult) -> MediaDetails? = { null },
 ) : ViewModel() {
     private val _state = MutableStateFlow<CoverUiState>(CoverUiState.Idle)
     val state: StateFlow<CoverUiState> = _state.asStateFlow()
@@ -59,13 +63,31 @@ class CoverSearchViewModel(
         }
     }
 
-    /** Baixa a imagem escolhida e guarda no app. Devolve o caminho, ou null se falhar. */
-    suspend fun choose(result: CoverResult): String? = try {
-        images.importBytes(downloader(result.imageUrl))
-    } catch (e: Exception) {
-        if (e is kotlinx.coroutines.CancellationException) throw e
-        _state.value = CoverUiState.Error("Não foi possível baixar a imagem")
-        null
+    /**
+     * Baixa a capa (se `useCover`) e busca os detalhes do item. Devolve null só quando a capa
+     * pedida não pôde ser baixada; uma falha nos detalhes vira `detailsFailed`.
+     */
+    suspend fun choose(result: CoverResult, useCover: Boolean): Chosen? {
+        val path = if (useCover) {
+            try {
+                images.importBytes(downloader(result.imageUrl))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.value = CoverUiState.Error("Não foi possível baixar a imagem")
+                return null
+            }
+        } else {
+            null
+        }
+        var failed = false
+        val d = try {
+            details(result)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            failed = true
+            null
+        }
+        return Chosen(path, d, failed)
     }
 
     companion object {

@@ -8,6 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paulinwiki.covers.CoverResult
+import com.paulinwiki.covers.MediaDetails
 import com.paulinwiki.data.ArticleDraft
 import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.data.db.Article
@@ -203,22 +204,35 @@ class EditArticleViewModel(
     fun setLinkedPeople(ids: List<Long>) = mutate { it.copy(linkedPeople = ids) }
 
     /** Usa a capa escolhida e preenche só os campos que ainda estão vazios. */
-    fun applyCover(result: CoverResult, imagePath: String) {
-        unsavedImports += imagePath
+    fun applyCover(result: CoverResult, imagePath: String) = applyChoice(result, imagePath, null)
+
+    /**
+     * Aplica o item escolhido na busca: troca a imagem (se veio uma) e preenche só os campos
+     * públicos vazios, primeiro com os detalhes da fonte e depois com o que veio na lista.
+     * Campos pessoais nunca são tocados.
+     */
+    fun applyChoice(result: CoverResult, imagePath: String?, details: MediaDetails?) {
+        if (imagePath != null) unsavedImports += imagePath
         val old = _state.value.draft.article.imagePath
         mutate { d ->
             val a = d.article
+            val isGame = Subcategory.JOGO in d.subcategories
+            fun fill(current: String, vararg candidates: String?): String =
+                current.ifBlank { candidates.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty() }
             d.copy(
                 article = a.copy(
-                    imagePath = imagePath,
-                    originalTitle = a.originalTitle.ifBlank { result.originalTitle.orEmpty() },
-                    year = a.year.ifBlank { result.year.orEmpty() },
-                    creator = a.creator.ifBlank { result.creator.orEmpty() },
-                    tmdbId = result.tmdbId,
+                    imagePath = imagePath ?: a.imagePath,
+                    originalTitle = fill(a.originalTitle, details?.originalTitle, result.originalTitle),
+                    year = fill(a.year, details?.year, result.year),
+                    genre = fill(a.genre, details?.genre),
+                    creator = fill(a.creator, details?.creator, result.creator),
+                    platform = if (isGame) fill(a.platform, details?.platform) else a.platform,
+                    description = fill(a.description, details?.description),
+                    tmdbId = result.tmdbId ?: a.tmdbId,
                 ),
             )
         }
-        if (old != imagePath) dropIfUnsaved(old)
+        if (imagePath != null && old != imagePath) dropIfUnsaved(old)
     }
 
     private fun validate(s: EditState): Map<String, String> {

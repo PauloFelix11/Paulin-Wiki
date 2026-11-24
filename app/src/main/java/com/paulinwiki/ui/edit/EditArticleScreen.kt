@@ -246,7 +246,7 @@ fun EditArticleScreen(
                         OutlinedButton(onClick = { onSearchCover?.invoke() }, enabled = onSearchCover != null) {
                             Icon(Icons.Filled.Search, null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Buscar capa")
+                            Text("Buscar capa e dados")
                         }
                     }
                     if (a.imagePath != null) TextButton(onClick = vm::removeProfileImage) { Text("Remover imagem") }

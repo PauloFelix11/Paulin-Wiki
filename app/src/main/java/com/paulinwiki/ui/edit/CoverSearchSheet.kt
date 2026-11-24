@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.SubcomposeAsyncImage
@@ -65,6 +68,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
             container.coverSearch, container.http::getBytes, container.images,
             hasTmdbKey = { container.settings.tmdbKey.first() != null },
             isOnline = container::isOnline,
+            details = container.details::details,
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -73,6 +77,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
     val sub = edit.draft.subcategories.firstOrNull()
     var query by remember { mutableStateOf(edit.draft.article.title) }
     var downloading by remember { mutableStateOf(false) }
+    var useCover by remember { mutableStateOf(edit.draft.article.imagePath == null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -91,14 +96,22 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
                 onPick = { result ->
                     downloading = true
                     scope.launch {
-                        val path = vm.choose(result)
+                        val chosen = vm.choose(result, useCover)
                         downloading = false
-                        if (path != null) { editVm.applyCover(result, path); onDismiss() }
+                        if (chosen != null) {
+                            editVm.applyChoice(result, chosen.imagePath, chosen.details)
+                            if (chosen.detailsFailed) {
+                                Toast.makeText(context, "Não foi possível buscar os detalhes", Toast.LENGTH_SHORT).show()
+                            }
+                            onDismiss()
+                        }
                     }
                 },
                 onImageSearch = { if (sub != null) openExternal(context, InfoLinks.imageSearch(sub, query)) },
                 onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 tmdbHint = tmdbHint,
+                useCover = useCover,
+                onUseCover = { useCover = it },
             )
             if (downloading) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -115,9 +128,20 @@ fun CoverSearchContent(
     onImageSearch: () -> Unit,
     onGallery: () -> Unit,
     tmdbHint: Boolean = false,
+    useCover: Boolean = true,
+    onUseCover: (Boolean) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Buscar capa", style = MaterialTheme.typography.titleLarge)
+        Text("Buscar capa e dados", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Escolha o item certo: os campos públicos vazios (sinopse, ano, gênero…) são preenchidos.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onUseCover(!useCover) }) {
+            Checkbox(checked = useCover, onCheckedChange = onUseCover)
+            Text("Usar esta capa")
+        }
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
