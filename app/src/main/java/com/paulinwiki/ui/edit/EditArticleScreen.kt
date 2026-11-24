@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
@@ -87,7 +88,7 @@ fun EditRouteScreen(
 ) {
     val container = appContainer()
     val vm = viewModel(key = "edit-$id-${category?.name}-${initialSub?.name}") {
-        EditArticleViewModel(container.repository, container.images, id, category, initialSub)
+        EditArticleViewModel(container.repository, container.images, id, category, initialSub, createSavedStateHandle())
     }
     var showCover by remember { mutableStateOf(false) }
     EditArticleScreen(vm, onCancel, onSaved = { onSaved(it, id == 0L) }, onSearchCover = coverSheet?.let { { showCover = true } })

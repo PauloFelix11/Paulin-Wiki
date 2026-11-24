@@ -1,6 +1,7 @@
 package com.paulinwiki.ui.edit
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paulinwiki.covers.CoverResult
@@ -14,6 +15,8 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.isHttpUrl
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,12 +37,26 @@ data class EditState(
     val isNew: Boolean get() = draft.article.id == 0L
 }
 
+/** O que precisa sobreviver se o Android fechar o app no meio da edição (ex.: no seletor de fotos). */
+@Serializable
+private data class DraftSnapshot(
+    val article: Article,
+    val subcategories: List<Subcategory>,
+    val gallery: List<String>,
+    val linkedPeople: List<Long>,
+    val dirty: Boolean,
+    val unsavedImports: List<String>,
+)
+
+private val snapshotJson = Json { ignoreUnknownKeys = true }
+
 class EditArticleViewModel(
     private val repo: WikiRepository,
     private val images: ImageStore,
     private val id: Long,
     category: Category?,
     initialSub: Subcategory?,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         EditState(
@@ -63,7 +80,23 @@ class EditArticleViewModel(
     private val unsavedImports = mutableSetOf<String>()
 
     init {
-        if (id != 0L) {
+        val restored = savedState.get<String>(KEY_DRAFT)?.let {
+            runCatching { snapshotJson.decodeFromString(DraftSnapshot.serializer(), it) }.getOrNull()
+        }
+        if (restored != null) {
+            unsavedImports += restored.unsavedImports
+            _state.value = EditState(
+                ArticleDraft(restored.article, restored.subcategories.toSet(), restored.gallery, restored.linkedPeople),
+                dirty = restored.dirty,
+                loaded = true,
+            )
+            if (id != 0L && restored.article.category == Category.LUGAR) {
+                viewModelScope.launch {
+                    val excluded = repo.descendantPlaceIds(id) + id
+                    _state.update { it.copy(excludedParentIds = excluded) }
+                }
+            }
+        } else if (id != 0L) {
             viewModelScope.launch {
                 val draft = repo.loadDraft(id)
                 if (draft == null) {
@@ -76,8 +109,20 @@ class EditArticleViewModel(
         }
     }
 
+    private fun persist() {
+        val s = _state.value
+        savedState[KEY_DRAFT] = snapshotJson.encodeToString(
+            DraftSnapshot.serializer(),
+            DraftSnapshot(
+                s.draft.article, s.draft.subcategories.toList(), s.draft.gallery, s.draft.linkedPeople,
+                s.dirty, unsavedImports.toList(),
+            ),
+        )
+    }
+
     private fun mutate(clearErrors: Set<String> = emptySet(), transform: (ArticleDraft) -> ArticleDraft) {
         _state.update { it.copy(draft = transform(it.draft), dirty = true, errors = it.errors - clearErrors) }
+        persist()
     }
 
     fun update(transform: (Article) -> Article) =
@@ -172,24 +217,32 @@ class EditArticleViewModel(
         return errors
     }
 
-    /** Salva e devolve o id, ou null se houver erros (que ficam em `state.errors`). */
+    /** Salva e devolve o id, ou null se houver erros (em `state.errors`/`state.message`) ou se já estiver salvando. */
     suspend fun save(): Long? {
         val s = _state.value
+        if (s.busy || !s.loaded) return null
         val errors = validate(s)
         if (errors.isNotEmpty()) {
             _state.update { it.copy(errors = errors) }
             return null
         }
-        _state.update { it.copy(busy = true) }
+        _state.update { it.copy(busy = true, message = null) }
         val clean = s.draft.copy(
             article = s.draft.article.copy(
                 title = s.draft.article.title.trim(),
                 googlePhotosUrl = s.draft.article.googlePhotosUrl?.trim()?.ifBlank { null },
             ),
         )
-        val savedId = repo.save(clean)
+        val savedId = try {
+            repo.save(clean)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            _state.update { it.copy(busy = false, message = "Não foi possível salvar: ${e.message ?: e::class.simpleName}") }
+            return null
+        }
         unsavedImports.clear()
         _state.update { it.copy(busy = false, dirty = false, draft = clean.copy(article = clean.article.copy(id = savedId))) }
+        savedState.remove<String>(KEY_DRAFT)
         return savedId
     }
 
@@ -197,9 +250,14 @@ class EditArticleViewModel(
     fun discard() {
         unsavedImports.forEach(images::delete)
         unsavedImports.clear()
+        savedState.remove<String>(KEY_DRAFT)
     }
 
     override fun onCleared() {
         discard()
+    }
+
+    private companion object {
+        const val KEY_DRAFT = "draft"
     }
 }

@@ -14,6 +14,9 @@ import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.testing.MainDispatcherRule
 import com.paulinwiki.testing.inMemoryDb
 import java.io.File
+import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -188,5 +191,53 @@ class EditArticleViewModelTest {
         v.removeGallery(0)
         assertEquals(listOf(paths[1]), v.state.value.draft.gallery)
         assertFalse(File(filesDir, paths[0]).exists())
+    }
+
+    @Test fun draftSurvivesProcessDeath() = runTest {
+        val handle = SavedStateHandle()
+        val v1 = EditArticleViewModel(repo, images, 0, Category.PESSOA, Subcategory.IFTM, handle)
+        v1.loaded()
+        v1.update { it.copy(title = "Ana", description = "um texto longo") }
+        v1.addGallery(listOf(pngUri("g1")))
+        val path = v1.state.first { it.draft.gallery.size == 1 && !it.busy }.draft.gallery.single()
+
+        val v2 = EditArticleViewModel(repo, images, 0, Category.PESSOA, Subcategory.IFTM, handle)
+        val s = v2.loaded()
+        assertEquals("um texto longo", s.draft.article.description)
+        assertEquals(listOf(path), s.draft.gallery)
+        assertTrue(s.dirty)
+        v2.discard()
+        assertFalse(File(filesDir, path).exists())
+    }
+
+    @Test fun existingArticleDraft_restoredInsteadOfDatabase() = runTest {
+        val id = repo.save(ArticleDraft(Article(category = Category.PESSOA, title = "Ana"), setOf(Subcategory.IFTM), emptyList(), emptyList()))
+        val handle = SavedStateHandle()
+        val v1 = EditArticleViewModel(repo, images, id, null, null, handle)
+        v1.loaded()
+        v1.update { it.copy(nicknames = "Aninha") }
+        val v2 = EditArticleViewModel(repo, images, id, null, null, handle)
+        assertEquals("Aninha", v2.loaded().draft.article.nicknames)
+    }
+
+    @Test fun save_concurrentCalls_createOnlyOne() = runTest {
+        val v = vm(sub = Subcategory.IFTM)
+        v.loaded()
+        v.update { it.copy(title = "Ana") }
+        val ids = listOf(async { v.save() }, async { v.save() }).awaitAll()
+        assertEquals(1, ids.count { it != null })
+        assertEquals(1, db.articles().allArticles().size)
+    }
+
+    @Test fun save_failure_showsMessageAndKeepsDraft() = runTest {
+        val v = vm(sub = Subcategory.IFTM)
+        v.loaded()
+        v.update { it.copy(title = "Ana") }
+        db.close()
+        assertNull(v.save())
+        val s = v.state.value
+        assertFalse(s.busy)
+        assertTrue(s.dirty)
+        assertTrue(s.message!!, s.message!!.startsWith("Não foi possível salvar"))
     }
 }
