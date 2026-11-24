@@ -24,8 +24,10 @@ import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 data class AiFillResult(val values: Map<String, String>, val costUsd: Double)
 data class AiCoverResult(val covers: List<CoverResult>, val costUsd: Double)
@@ -54,10 +56,12 @@ fun interface AiCoverFinder {
 /** Cliente do Claude (SDK oficial, endpoint beta para permitir o fallback do Opus). */
 class ClaudeAssistant(
     private val settings: suspend () -> AiSettings,
-    private val clientFactory: (String) -> AnthropicClient = { AnthropicOkHttpClient.builder().apiKey(it).build() },
+    private val clientFactory: (key: String, canceller: CallCanceller) -> AnthropicClient = { key, canceller ->
+        AnthropicOkHttpClient.builder().apiKey(key).addInterceptor(canceller).build()
+    },
 ) : AiFiller, AiCoverFinder {
 
-    override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult = withContext(Dispatchers.IO) {
+    override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult {
         val s = settings()
         val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
         if (article.category == Category.PESSOA && notes.isBlank()) throw AiError.MissingNotes()
@@ -67,32 +71,36 @@ class ClaudeAssistant(
             description = "Devolve os valores propostos para os campos da página (null quando não houver).",
             fields = fields.associate { it.key to it.hint },
         )
-        val (input, cost) = run(
-            client = clientFactory(key),
-            model = s.model,
-            system = Prompts.fill(article.category, fields),
-            user = Prompts.fillUser(article, sub, notes, fields),
-            tool = tool,
-            webSearch = article.category != Category.PESSOA,
-        )
+        val (input, cost) = cancellable(key) { client ->
+            run(
+                client = client,
+                model = s.model,
+                system = Prompts.fill(article.category, fields),
+                user = Prompts.fillUser(article, sub, notes, fields),
+                tool = tool,
+                webSearch = article.category != Category.PESSOA,
+            )
+        }
         val allowed = fields.map { it.key }.toSet()
         val values = input.filterKeys { it in allowed }
             .mapNotNull { (k, v) -> (v as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { k to it } }
             .toMap()
-        AiFillResult(values, cost)
+        return AiFillResult(values, cost)
     }
 
-    override suspend fun findCovers(sub: Subcategory, title: String): AiCoverResult = withContext(Dispatchers.IO) {
+    override suspend fun findCovers(sub: Subcategory, title: String): AiCoverResult {
         val s = settings()
         val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
-        val (input, cost) = run(
-            client = clientFactory(key),
-            model = s.model,
-            system = Prompts.covers(),
-            user = Prompts.coversUser(sub, title),
-            tool = coversTool(),
-            webSearch = true,
-        )
+        val (input, cost) = cancellable(key) { client ->
+            run(
+                client = client,
+                model = s.model,
+                system = Prompts.covers(),
+                user = Prompts.coversUser(sub, title),
+                tool = coversTool(),
+                webSearch = true,
+            )
+        }
         val covers = (input["capas"] as? List<*>).orEmpty().mapNotNull { item ->
             val m = item as? Map<*, *> ?: return@mapNotNull null
             val url = (m["url_imagem"] as? String)?.trim()?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
@@ -105,7 +113,34 @@ class ClaudeAssistant(
                 source = AI_SOURCE,
             )
         }.take(6)
-        AiCoverResult(covers, cost)
+        return AiCoverResult(covers, cost)
+    }
+
+    /**
+     * Roda a conversa (bloqueante) numa thread de IO. Se a coroutine for cancelada (botão
+     * Cancelar), fecha a conexão em andamento na hora, em vez de esperar a resposta chegar.
+     * O cliente é sempre fechado no fim.
+     */
+    private suspend fun <T> cancellable(key: String, block: (AnthropicClient) -> T): T = coroutineScope {
+        val canceller = CallCanceller(key)
+        val work = async(Dispatchers.IO) {
+            val client = clientFactory(key, canceller)
+            try {
+                block(client)
+            } catch (e: Exception) {
+                // A conexão fechada pelo Cancelar vira erro de rede lá dentro; aqui é cancelamento.
+                if (canceller.isCancelled) throw CancellationException("Chamada cancelada").apply { initCause(e) }
+                throw e
+            } finally {
+                client.close()
+            }
+        }
+        try {
+            work.await()
+        } catch (e: CancellationException) {
+            canceller.cancel()
+            throw e
+        }
     }
 
     /** Uma conversa: trata pause_turn, recusa e a falta da chamada da ferramenta (uma nova tentativa). */

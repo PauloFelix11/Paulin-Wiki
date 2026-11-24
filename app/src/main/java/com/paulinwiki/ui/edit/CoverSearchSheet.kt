@@ -116,6 +116,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
                 useCover = useCover,
                 onUseCover = { useCover = it },
                 onAiSearch = if (anthropicKey != null && sub != null) ({ vm.queryWithAi(sub, query) }) else null,
+                onCancelAi = vm::cancelAi,
             )
             if (downloading) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -135,6 +136,7 @@ fun CoverSearchContent(
     useCover: Boolean = true,
     onUseCover: (Boolean) -> Unit = {},
     onAiSearch: (() -> Unit)? = null,
+    onCancelAi: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Buscar capa e dados", style = MaterialTheme.typography.titleLarge)
@@ -157,6 +159,7 @@ fun CoverSearchContent(
         )
         when (state) {
             CoverUiState.Idle -> Text("Digite o nome e toque na lupa.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CoverUiState.AiLoading -> AiWorking("A IA está procurando capas na web…", onCancelAi)
             CoverUiState.Loading -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is CoverUiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
             is CoverUiState.Results -> {
@@ -198,7 +201,7 @@ fun CoverSearchContent(
                 }
             }
         }
-        if (onAiSearch != null) {
+        if (onAiSearch != null && state != CoverUiState.AiLoading) {
             if (state is CoverUiState.Error) {
                 Button(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
             } else {

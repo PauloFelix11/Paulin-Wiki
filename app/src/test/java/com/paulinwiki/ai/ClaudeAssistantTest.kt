@@ -4,12 +4,19 @@ import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -30,7 +37,9 @@ class ClaudeAssistantTest {
 
     private fun assistant() = ClaudeAssistant(
         settings = { AiSettings(key, model) },
-        clientFactory = { k -> AnthropicOkHttpClient.builder().apiKey(k).baseUrl(server.url("/").toString()).maxRetries(0).build() },
+        clientFactory = { k, canceller ->
+            AnthropicOkHttpClient.builder().apiKey(k).baseUrl(server.url("/").toString()).maxRetries(0).addInterceptor(canceller).build()
+        },
     )
 
     private val ana = Article(category = Category.PESSOA, title = "Ana", nicknames = "Aninha")
@@ -45,7 +54,9 @@ class ClaudeAssistantTest {
     @Test fun pessoa_requestHasNoWebSearch_andStrictTool() = runTest {
         ok("tool_use_pessoa.json")
         assistant().fill(ana, Subcategory.IFTM, "conheci no IFTM, é engenheira")
-        val b = body()
+        val request = server.takeRequest()
+        assertEquals("Bearer test-key", request.headers["authorization"])
+        val b = request.body!!.utf8()
         assertTrue(b, "\"model\":\"claude-haiku-5-5\"" in b)
         assertTrue(b, "\"name\":\"preencher_campos\"" in b && "\"strict\":true" in b)
         assertFalse(b, "web_search" in b)
@@ -158,5 +169,32 @@ class ClaudeAssistantTest {
         assistant().fill(filme, Subcategory.FILME, "")
         val b = body()
         assertTrue(b, "Quero ver" in b && "Em andamento" in b && "Abandonado" in b)
+    }
+
+    @Test fun cancel_closesTheConnection_withoutWaitingForTheAnswer() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder().code(200).addHeader("Content-Type", "application/json")
+                .body(fixture("tool_use_midia.json")).headersDelay(8, TimeUnit.SECONDS).build(),
+        )
+        val job = launch(Dispatchers.Default) { assistant().fill(filme, Subcategory.FILME, "") }
+        assertNotNull("o pedido não chegou", server.takeRequest(5, TimeUnit.SECONDS))
+        val start = System.nanoTime()
+        withTimeout(4_000) { job.cancelAndJoin() }
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertTrue("cancelar levou $ms ms", ms < 2_000)
+    }
+
+    @Test fun cancelledCanceller_refusesNewRequests() = runTest {
+        val canceller = CallCanceller("test-key")
+        canceller.cancel()
+        ok("tool_use_midia.json")
+        val a = ClaudeAssistant(
+            settings = { AiSettings(key, model) },
+            clientFactory = { k, _ ->
+                AnthropicOkHttpClient.builder().apiKey(k).baseUrl(server.url("/").toString()).maxRetries(0).addInterceptor(canceller).build()
+            },
+        )
+        expect<AiError.Network> { a.fill(filme, Subcategory.FILME, "") }
+        assertEquals(0, server.requestCount)
     }
 }

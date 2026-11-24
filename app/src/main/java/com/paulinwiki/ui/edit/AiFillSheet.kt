@@ -54,6 +54,7 @@ fun AiFillSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
             onReplaceFilled = vm::setReplaceFilled,
             onApply = { editVm.update { vm.applyTo(it) }; onDismiss() },
             onBack = vm::backToNotes,
+            onCancel = vm::cancel,
         )
     }
 }
@@ -68,6 +69,7 @@ fun AiFillContent(
     onReplaceFilled: (Boolean) -> Unit,
     onApply: () -> Unit,
     onBack: () -> Unit,
+    onCancel: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("✨ Preencher com IA", style = MaterialTheme.typography.titleLarge)
@@ -94,14 +96,7 @@ fun AiFillContent(
                 )
                 Button(onClick = onRun, modifier = Modifier.fillMaxWidth()) { Text("Preencher") }
             }
-            AiFillState.Loading -> Column(
-                Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CircularProgressIndicator()
-                Text("A IA está trabalhando… pode levar alguns segundos.", style = MaterialTheme.typography.bodyMedium)
-            }
+            AiFillState.Loading -> AiWorking("A IA está trabalhando… pode levar alguns segundos.", onCancel)
             is AiFillState.Preview -> {
                 if (state.items.isEmpty()) {
                     Text("A IA não encontrou nada novo para preencher.", style = MaterialTheme.typography.bodyLarge)
@@ -148,5 +143,26 @@ fun AiFillContent(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+const val AI_CANCEL_COST_NOTE = "Se a IA já começou, a Anthropic pode cobrar esta chamada mesmo cancelada."
+
+/** Progresso de uma chamada da IA, com o botão Cancelar. */
+@Composable
+fun AiWorking(message: String, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CircularProgressIndicator()
+        Text(message, style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onCancel) { Text("Cancelar") }
+        Text(
+            AI_CANCEL_COST_NOTE,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

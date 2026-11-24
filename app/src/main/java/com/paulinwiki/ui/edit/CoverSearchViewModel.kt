@@ -22,6 +22,9 @@ data class Chosen(val imagePath: String?, val details: MediaDetails?, val detail
 sealed interface CoverUiState {
     data object Idle : CoverUiState
     data object Loading : CoverUiState
+
+    /** A IA está buscando capas (pode demorar; tem botão Cancelar). */
+    data object AiLoading : CoverUiState
     data class Results(val items: List<CoverResult>, val failures: List<SourceFailure>) : CoverUiState
     data class Error(val message: String) : CoverUiState
 }
@@ -71,7 +74,7 @@ class CoverSearchViewModel(
         val finder = aiCovers ?: return
         if (text.isBlank()) return
         job?.cancel()
-        _state.value = CoverUiState.Loading
+        _state.value = CoverUiState.AiLoading
         job = viewModelScope.launch {
             _state.value = try {
                 CoverUiState.Results(finder.findCovers(sub, text.trim()).covers.distinctBy { it.imageUrl }, emptyList())
@@ -82,6 +85,14 @@ class CoverSearchViewModel(
                 CoverUiState.Error("Erro na busca com IA: ${e.message ?: e::class.simpleName}")
             }
         }
+    }
+
+    /** Botão Cancelar da busca com IA: fecha a chamada e volta ao começo. */
+    fun cancelAi() {
+        if (_state.value !is CoverUiState.AiLoading) return
+        job?.cancel()
+        job = null
+        _state.value = CoverUiState.Idle
     }
 
     /**

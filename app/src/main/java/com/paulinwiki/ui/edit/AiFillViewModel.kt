@@ -10,6 +10,8 @@ import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +31,7 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
     private val _state = MutableStateFlow<AiFillState>(AiFillState.Input(""))
     val state: StateFlow<AiFillState> = _state.asStateFlow()
     private var notes = ""
+    private var job: Job? = null
 
     fun setNotes(text: String) {
         notes = text
@@ -42,8 +45,8 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
             return
         }
         _state.value = AiFillState.Loading
-        viewModelScope.launch {
-            _state.value = try {
+        job = viewModelScope.launch {
+            val next = try {
                 val result = filler.fill(article, sub, notes)
                 val items = AiFields.forArticle(article.category, sub).mapNotNull { f ->
                     val proposed = result.values[f.key]?.trim().orEmpty()
@@ -62,7 +65,17 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
                 if (e is CancellationException) throw e
                 AiFillState.Input(notes, "Algo deu errado: ${e.message ?: e::class.simpleName}")
             }
+            // Cancelado no meio do caminho: o resultado (ou o erro) que chegar depois é ignorado.
+            ensureActive()
+            _state.value = next
         }
+    }
+
+    /** Botão Cancelar: fecha a chamada em andamento e volta para as anotações, sem perdê-las. */
+    fun cancel() {
+        job?.cancel()
+        job = null
+        if (_state.value is AiFillState.Loading) _state.value = AiFillState.Input(notes)
     }
 
     private fun updatePreview(transform: (AiFillState.Preview) -> AiFillState.Preview) =
@@ -89,7 +102,9 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
             .fold(article) { a, item -> item.field.set(a, item.proposed) }
     }
 
+    /** Fechar a janela ou tocar em Voltar. Enquanto a IA trabalha, a chamada continua (só o Cancelar para). */
     fun backToNotes() {
+        if (_state.value is AiFillState.Loading) return
         _state.value = AiFillState.Input(notes)
     }
 }

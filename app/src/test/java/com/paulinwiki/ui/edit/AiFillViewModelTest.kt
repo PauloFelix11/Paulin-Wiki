@@ -7,6 +7,8 @@ import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.testing.MainDispatcherRule
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -118,5 +120,51 @@ class AiFillViewModelTest {
         val v = vm(mapOf("status" to "Assistido", "nota" to "9/10", "genero" to "Drama"))
         v.run(filme, Subcategory.FILME)
         assertEquals(listOf("genero"), v.preview().items.map { it.field.key })
+    }
+
+    private class SlowFiller : AiFiller {
+        val gate = CompletableDeferred<AiFillResult>()
+        var calls = 0
+        var cancelled = false
+        override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult {
+            calls++
+            return try { gate.await() } catch (e: CancellationException) { cancelled = true; throw e }
+        }
+    }
+
+    @Test fun cancel_stopsTheCall_andReturnsToNotes() = runTest {
+        val filler = SlowFiller()
+        val v = AiFillViewModel(filler)
+        v.setNotes("minhas notas")
+        v.run(ana, Subcategory.IFTM)
+        assertEquals(AiFillState.Loading, v.state.value)
+        v.cancel()
+        assertTrue(filler.cancelled)
+        assertEquals(AiFillState.Input("minhas notas"), v.state.value)
+        filler.gate.complete(AiFillResult(mapOf("ocupacao" to "Professora"), 0.0))
+        assertEquals(AiFillState.Input("minhas notas"), v.state.value)
+    }
+
+    @Test fun cancel_thenRunAgain_works() = runTest {
+        val filler = SlowFiller()
+        val v = AiFillViewModel(filler)
+        v.setNotes("notas")
+        v.run(ana, Subcategory.IFTM)
+        v.cancel()
+        v.run(ana, Subcategory.IFTM)
+        assertEquals(2, filler.calls)
+        assertEquals(AiFillState.Loading, v.state.value)
+    }
+
+    @Test fun backToNotes_whileLoading_keepsTheCallRunning() = runTest {
+        val filler = SlowFiller()
+        val v = AiFillViewModel(filler)
+        v.setNotes("notas")
+        v.run(ana, Subcategory.IFTM)
+        v.backToNotes()
+        assertEquals(AiFillState.Loading, v.state.value)
+        assertFalse(filler.cancelled)
+        filler.gate.complete(AiFillResult(mapOf("ocupacao" to "Professora"), 0.0))
+        assertTrue(v.state.value is AiFillState.Preview)
     }
 }

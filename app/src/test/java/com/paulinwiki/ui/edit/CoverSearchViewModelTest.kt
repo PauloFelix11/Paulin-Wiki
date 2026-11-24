@@ -60,7 +60,7 @@ class CoverSearchViewModelTest {
         hasTmdbKey = { key != null }, isOnline = { online }, details = details, aiCovers = ai,
     )
 
-    private suspend fun CoverSearchViewModel.settled() = state.first { it !is CoverUiState.Loading && it !is CoverUiState.Idle }
+    private suspend fun CoverSearchViewModel.settled() = state.first { it !is CoverUiState.Loading && it !is CoverUiState.AiLoading && it !is CoverUiState.Idle }
 
     @Test fun query_showsResults() = runTest {
         val v = vm(wiki)
@@ -172,6 +172,19 @@ class CoverSearchViewModelTest {
         val s = v.settled() as CoverUiState.Results
         assertEquals(2, s.items.size)
         assertTrue(s.items.all { it.source == "IA" })
+    }
+
+    @Test fun queryWithAi_showsAiLoading_andCancelGoesBackToIdle() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<com.paulinwiki.ai.AiCoverResult>()
+        var cancelled = false
+        val v = vm(wiki, ai = { _, _ ->
+            try { gate.await() } catch (e: kotlinx.coroutines.CancellationException) { cancelled = true; throw e }
+        })
+        v.queryWithAi(Subcategory.FILME, "Interestelar")
+        assertEquals(CoverUiState.AiLoading, v.state.value)
+        v.cancelAi()
+        assertTrue(cancelled)
+        assertEquals(CoverUiState.Idle, v.state.value)
     }
 
     @Test fun queryWithAi_errorMessage() = runTest {
