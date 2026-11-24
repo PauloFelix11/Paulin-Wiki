@@ -1,0 +1,1 @@
+{"id":"msg_05","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"Não encontrei."}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":100,"output_tokens":10}}

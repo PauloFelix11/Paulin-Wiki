@@ -1,0 +1,73 @@
+package com.paulinwiki.ai
+
+import com.paulinwiki.data.db.Article
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.MediaLabels
+import com.paulinwiki.domain.MediaStatus
+import com.paulinwiki.domain.Rating
+import com.paulinwiki.domain.Subcategory
+
+/**
+ * Um campo de texto do artigo que a IA pode propor. `personal` = só pode sair das anotações
+ * de Paulin (nunca da busca na web).
+ */
+data class AiField(
+    val key: String,
+    val label: String,
+    val personal: Boolean,
+    val get: (Article) -> String,
+    val set: (Article, String) -> Article,
+)
+
+object AiFields {
+    private fun text(key: String, label: String, personal: Boolean, get: (Article) -> String, set: (Article, String) -> Article) =
+        AiField(key, label, personal, get, set)
+
+    private val status = AiField("status", "Status", true, { it.status?.label.orEmpty() }) { a, v ->
+        MediaStatus.entries.firstOrNull { it.label.equals(v.trim(), ignoreCase = true) }?.let { a.copy(status = it) } ?: a
+    }
+
+    private val rating = AiField("nota", "Nota (0 a 10)", true, { a -> a.ratingTenths?.let(Rating::format).orEmpty() }) { a, v ->
+        Rating.parse(v)?.let { a.copy(ratingTenths = it) } ?: a
+    }
+
+    fun forArticle(category: Category, sub: Subcategory?): List<AiField> = when (category) {
+        Category.PESSOA -> listOf(
+            text("nome_completo", "Nome completo", true, { it.fullName }) { a, v -> a.copy(fullName = v) },
+            text("apelidos", "Apelido(s)", true, { it.nicknames }) { a, v -> a.copy(nicknames = v) },
+            text("aniversario", "Aniversário (dd/mm/aaaa ou dd/mm)", true, { it.birthday }) { a, v -> a.copy(birthday = v) },
+            text("cidade_natal", "Cidade natal", true, { it.hometown }) { a, v -> a.copy(hometown = v) },
+            text("ocupacao", "Ocupação", true, { it.occupation }) { a, v -> a.copy(occupation = v) },
+            text("relacao", "Relação comigo", true, { it.relationship }) { a, v -> a.copy(relationship = v) },
+            text("primeira_aparicao", "Primeira aparição", true, { it.firstAppearance }) { a, v -> a.copy(firstAppearance = v) },
+            text("descricao", "Descrição", true, { it.description }) { a, v -> a.copy(description = v) },
+            text("sentimentos", "Sentimentos", true, { it.feelings }) { a, v -> a.copy(feelings = v) },
+            text("curiosidades", "Curiosidades (uma por linha)", true, { it.trivia }) { a, v -> a.copy(trivia = v) },
+        )
+        Category.LUGAR -> listOf(
+            text("descricao", "Descrição geral", false, { it.description }) { a, v -> a.copy(description = v) },
+            text("curiosidades", "Curiosidades (uma por linha)", false, { it.trivia }) { a, v -> a.copy(trivia = v) },
+            text("endereco", "Endereço", false, { it.address }) { a, v -> a.copy(address = v) },
+            text("primeira_visita", "Primeira visita", true, { it.firstVisit }) { a, v -> a.copy(firstVisit = v) },
+            text("sentimentos", "Sentimentos", true, { it.feelings }) { a, v -> a.copy(feelings = v) },
+        )
+        Category.MIDIA -> {
+            val s = sub ?: Subcategory.FILME
+            listOfNotNull(
+                text("titulo_original", "Título original", false, { it.originalTitle }) { a, v -> a.copy(originalTitle = v) },
+                text("ano", "Ano", false, { it.year }) { a, v -> a.copy(year = v) },
+                text("genero", "Gênero", false, { it.genre }) { a, v -> a.copy(genre = v) },
+                text("criador", MediaLabels.creator(s), false, { it.creator }) { a, v -> a.copy(creator = v) },
+                if (MediaLabels.hasPlatform(s)) text("plataforma", "Plataforma", false, { it.platform }) { a, v -> a.copy(platform = v) } else null,
+                text("descricao", "Sinopse / descrição", false, { it.description }) { a, v -> a.copy(description = v) },
+                text("curiosidades", "Curiosidades (uma por linha)", false, { it.trivia }) { a, v -> a.copy(trivia = v) },
+                text("favoritos", MediaLabels.favorites(s), true, { it.favorites }) { a, v -> a.copy(favorites = v) },
+                text("momento_favorito", MediaLabels.moment(s), true, { it.favoriteMoment }) { a, v -> a.copy(favoriteMoment = v) },
+                text("sentimentos", "Sentimentos", true, { it.feelings }) { a, v -> a.copy(feelings = v) },
+                text("consumido_em", "Consumido em", true, { it.consumedAt }) { a, v -> a.copy(consumedAt = v) },
+                status,
+                rating,
+            )
+        }
+    }
+}

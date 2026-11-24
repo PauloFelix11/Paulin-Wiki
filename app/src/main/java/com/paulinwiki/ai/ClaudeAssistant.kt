@@ -1,0 +1,261 @@
+package com.paulinwiki.ai
+
+import com.anthropic.client.AnthropicClient
+import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.core.JsonValue
+import com.anthropic.errors.AnthropicIoException
+import com.anthropic.errors.AnthropicServiceException
+import com.anthropic.errors.BadRequestException
+import com.anthropic.errors.InternalServerException
+import com.anthropic.errors.OverloadedException
+import com.anthropic.errors.PaymentRequiredException
+import com.anthropic.errors.PermissionDeniedException
+import com.anthropic.errors.RateLimitException
+import com.anthropic.errors.ServiceUnavailableException
+import com.anthropic.errors.UnauthorizedException
+import com.anthropic.models.beta.messages.BetaMessage
+import com.anthropic.models.beta.messages.BetaStopReason
+import com.anthropic.models.beta.messages.BetaTool
+import com.anthropic.models.beta.messages.BetaWebSearchTool20250305
+import com.anthropic.models.beta.messages.BetaWebSearchTool20260209
+import com.anthropic.models.beta.messages.MessageCreateParams
+import com.paulinwiki.covers.CoverResult
+import com.paulinwiki.data.db.Article
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Subcategory
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class AiFillResult(val values: Map<String, String>, val costUsd: Double)
+data class AiCoverResult(val covers: List<CoverResult>, val costUsd: Double)
+
+sealed class AiError(message: String) : Exception(message) {
+    class NoKey : AiError("Configure a chave da Anthropic em Configurações")
+    class InvalidKey : AiError("Chave da Anthropic inválida")
+    class NoCredits : AiError("Sem créditos na sua conta Anthropic. Compre créditos no Console (Cobrança)")
+    class RateLimited : AiError("Limite de uso da sua conta Anthropic. Confira seus créditos")
+    class Overloaded : AiError("O serviço está sobrecarregado; tente de novo")
+    class Network : AiError("Sem conexão com a internet")
+    class Refused : AiError("A IA recusou este pedido")
+    class NoAnswer : AiError("A IA não devolveu os campos; tente de novo")
+    class MissingNotes : AiError("Escreva suas anotações sobre a pessoa")
+    class Api(detail: String) : AiError("Erro da API da Anthropic: $detail")
+}
+
+fun interface AiFiller {
+    suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult
+}
+
+fun interface AiCoverFinder {
+    suspend fun findCovers(sub: Subcategory, title: String): AiCoverResult
+}
+
+/** Cliente do Claude (SDK oficial, endpoint beta para permitir o fallback do Opus). */
+class ClaudeAssistant(
+    private val settings: suspend () -> AiSettings,
+    private val clientFactory: (String) -> AnthropicClient = { AnthropicOkHttpClient.builder().apiKey(it).build() },
+) : AiFiller, AiCoverFinder {
+
+    override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult = withContext(Dispatchers.IO) {
+        val s = settings()
+        val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
+        if (article.category == Category.PESSOA && notes.isBlank()) throw AiError.MissingNotes()
+        val fields = AiFields.forArticle(article.category, sub)
+        val tool = stringsTool(
+            name = FILL_TOOL,
+            description = "Devolve os valores propostos para os campos da página (null quando não houver).",
+            fields = fields.associate { it.key to it.label },
+        )
+        val (input, cost) = run(
+            client = clientFactory(key),
+            model = s.model,
+            system = Prompts.fill(article.category, fields),
+            user = Prompts.fillUser(article, sub, notes, fields),
+            tool = tool,
+            webSearch = article.category != Category.PESSOA,
+        )
+        val allowed = fields.map { it.key }.toSet()
+        val values = input.filterKeys { it in allowed }
+            .mapNotNull { (k, v) -> (v as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { k to it } }
+            .toMap()
+        AiFillResult(values, cost)
+    }
+
+    override suspend fun findCovers(sub: Subcategory, title: String): AiCoverResult = withContext(Dispatchers.IO) {
+        val s = settings()
+        val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
+        val (input, cost) = run(
+            client = clientFactory(key),
+            model = s.model,
+            system = Prompts.covers(),
+            user = Prompts.coversUser(sub, title),
+            tool = coversTool(),
+            webSearch = true,
+        )
+        val covers = (input["capas"] as? List<*>).orEmpty().mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val url = (m["url_imagem"] as? String)?.trim()?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+            CoverResult(
+                imageUrl = url,
+                title = (m["titulo"] as? String)?.trim().orEmpty().ifEmpty { title },
+                year = (m["ano"] as? String)?.trim()?.ifEmpty { null },
+                originalTitle = null,
+                creator = null,
+                source = AI_SOURCE,
+            )
+        }.take(6)
+        AiCoverResult(covers, cost)
+    }
+
+    /** Uma conversa: trata pause_turn, recusa e a falta da chamada da ferramenta (uma nova tentativa). */
+    private fun run(
+        client: AnthropicClient,
+        model: AiModel,
+        system: String,
+        user: String,
+        tool: BetaTool,
+        webSearch: Boolean,
+    ): Pair<Map<String, Any?>, Double> {
+        var cost = 0.0
+        repeat(2) {
+            val history = mutableListOf<BetaMessage>()
+            var pauses = 0
+            while (true) {
+                val params = MessageCreateParams.builder()
+                    .model(model.id)
+                    .maxTokens(MAX_TOKENS)
+                    .system(system)
+                    .addTool(tool)
+                    .apply {
+                        if (webSearch) {
+                            if (model == AiModel.OPUS_5_5) {
+                                addTool(BetaWebSearchTool20260209.builder().maxUses(MAX_SEARCHES).build())
+                            } else {
+                                addTool(BetaWebSearchTool20250305.builder().maxUses(MAX_SEARCHES).build())
+                            }
+                        }
+                        if (model == AiModel.OPUS_5_5) {
+                            addBeta(FALLBACK_BETA)
+                            fallbacksDefault()
+                        }
+                    }
+                    .addUserMessage(user)
+                    .apply { history.forEach { addMessage(it) } }
+                    .build()
+                val response = call { client.beta().messages().create(params) }
+                val usage = response.usage()
+                cost += costUsd(
+                    model, usage.inputTokens(), usage.outputTokens(),
+                    usage.serverToolUse().map { it.webSearchRequests() }.orElse(0L),
+                )
+                when (response.stopReason().orElse(null)) {
+                    BetaStopReason.REFUSAL -> throw AiError.Refused()
+                    BetaStopReason.PAUSE_TURN -> {
+                        if (++pauses > MAX_PAUSES) break
+                        history += response
+                        continue
+                    }
+                    else -> Unit
+                }
+                val use = response.content().firstNotNullOfOrNull { block ->
+                    block.toolUse().orElse(null)?.takeIf { it.name() == tool.name() }
+                }
+                if (use != null) {
+                    @Suppress("UNCHECKED_CAST")
+                    return (use._input().convert(Map::class.java) as Map<String, Any?>) to cost
+                }
+                break
+            }
+        }
+        throw AiError.NoAnswer()
+    }
+
+    private fun <T> call(block: () -> T): T = try {
+        block()
+    } catch (e: UnauthorizedException) {
+        throw AiError.InvalidKey()
+    } catch (e: PermissionDeniedException) {
+        throw AiError.InvalidKey()
+    } catch (e: PaymentRequiredException) {
+        throw AiError.NoCredits()
+    } catch (e: RateLimitException) {
+        throw AiError.RateLimited()
+    } catch (e: OverloadedException) {
+        throw AiError.Overloaded()
+    } catch (e: InternalServerException) {
+        throw AiError.Overloaded()
+    } catch (e: ServiceUnavailableException) {
+        throw AiError.Overloaded()
+    } catch (e: BadRequestException) {
+        if ("credit balance" in (e.message ?: "")) throw AiError.NoCredits() else throw AiError.Api(e.message ?: "400")
+    } catch (e: AnthropicServiceException) {
+        if (e.statusCode() == 529) throw AiError.Overloaded() else throw AiError.Api(e.message ?: e.statusCode().toString())
+    } catch (e: AnthropicIoException) {
+        throw AiError.Network()
+    } catch (e: IOException) {
+        throw AiError.Network()
+    }
+
+    private fun stringsTool(name: String, description: String, fields: Map<String, String>): BetaTool {
+        val nullableString = { label: String ->
+            JsonValue.from(mapOf("anyOf" to listOf(mapOf("type" to "string"), mapOf("type" to "null")), "description" to label))
+        }
+        val props = BetaTool.InputSchema.Properties.builder().apply {
+            fields.forEach { (key, label) -> putAdditionalProperty(key, nullableString(label)) }
+        }.build()
+        return BetaTool.builder()
+            .name(name)
+            .description(description)
+            .strict(true)
+            .inputSchema(
+                BetaTool.InputSchema.builder()
+                    .properties(props)
+                    .required(fields.keys.toList())
+                    .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+                    .build(),
+            )
+            .build()
+    }
+
+    private fun coversTool(): BetaTool {
+        val nullable = mapOf("anyOf" to listOf(mapOf("type" to "string"), mapOf("type" to "null")))
+        val item = mapOf(
+            "type" to "object",
+            "properties" to mapOf(
+                "url_imagem" to mapOf("type" to "string", "description" to "URL direta do arquivo de imagem"),
+                "titulo" to mapOf("type" to "string"),
+                "ano" to nullable,
+                "pagina" to nullable,
+            ),
+            "required" to listOf("url_imagem", "titulo", "ano", "pagina"),
+            "additionalProperties" to false,
+        )
+        return BetaTool.builder()
+            .name(COVERS_TOOL)
+            .description("Devolve até 6 imagens de capa encontradas.")
+            .strict(true)
+            .inputSchema(
+                BetaTool.InputSchema.builder()
+                    .properties(
+                        BetaTool.InputSchema.Properties.builder()
+                            .putAdditionalProperty("capas", JsonValue.from(mapOf("type" to "array", "items" to item)))
+                            .build(),
+                    )
+                    .required(listOf("capas"))
+                    .putAdditionalProperty("additionalProperties", JsonValue.from(false))
+                    .build(),
+            )
+            .build()
+    }
+
+    companion object {
+        const val FILL_TOOL = "preencher_campos"
+        const val COVERS_TOOL = "propor_capas"
+        const val AI_SOURCE = "IA"
+        const val FALLBACK_BETA = "server-side-fallback-2026-07-01"
+        private const val MAX_TOKENS = 16_000L
+        private const val MAX_SEARCHES = 3L
+        private const val MAX_PAUSES = 3
+    }
+}
