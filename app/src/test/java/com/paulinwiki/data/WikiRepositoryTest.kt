@@ -1,0 +1,176 @@
+package com.paulinwiki.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.paulinwiki.data.db.Article
+import com.paulinwiki.data.db.WikiDatabase
+import com.paulinwiki.data.images.ImageDeleter
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Subcategory
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class WikiRepositoryTest {
+    private class FakeDeleter : ImageDeleter {
+        val deleted = mutableListOf<String>()
+        override fun delete(path: String) { deleted += path }
+    }
+
+    private lateinit var db: WikiDatabase
+    private lateinit var repo: WikiRepository
+    private val deleter = FakeDeleter()
+    private var now = 1_000L
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), WikiDatabase::class.java)
+            .allowMainThreadQueries().build()
+        repo = WikiRepository(db, deleter) { now }
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun person(title: String, vararg subs: Subcategory, image: String? = null, gallery: List<String> = emptyList()) =
+        ArticleDraft(Article(category = Category.PESSOA, title = title, imagePath = image), subs.toSet(), gallery, emptyList())
+
+    private fun place(title: String, parentId: Long? = null) =
+        ArticleDraft(Article(category = Category.LUGAR, title = title, parentId = parentId), setOf(Subcategory.CIDADE), emptyList(), emptyList())
+
+    private fun media(title: String, people: List<Long> = emptyList()) =
+        ArticleDraft(Article(category = Category.MIDIA, title = title), setOf(Subcategory.FILME), emptyList(), people)
+
+    @Test fun save_insertsAndSetsTimestamps() = runTest {
+        val id = repo.save(person("Ana", Subcategory.IFTM))
+        assertTrue(id > 0)
+        val a1 = repo.observeArticle(id).first()!!.article
+        assertEquals(1_000L, a1.createdAt)
+        assertEquals(1_000L, a1.updatedAt)
+        now = 2_000L
+        repo.save(repo.loadDraft(id)!!.let { it.copy(article = it.article.copy(title = "Ana Maria")) })
+        val a2 = repo.observeArticle(id).first()!!.article
+        assertEquals(1_000L, a2.createdAt)
+        assertEquals(2_000L, a2.updatedAt)
+        assertEquals("Ana Maria", a2.title)
+    }
+
+    @Test fun save_personWithTwoGroups_appearsInBothFilters() = runTest {
+        repo.save(person("Bia", Subcategory.IFTM, Subcategory.UFU))
+        assertEquals(listOf("Bia"), repo.observeCategory(Category.PESSOA, Subcategory.IFTM).first().map { it.title })
+        assertEquals(listOf("Bia"), repo.observeCategory(Category.PESSOA, Subcategory.UFU).first().map { it.title })
+        assertTrue(repo.observeCategory(Category.PESSOA, Subcategory.FAMILIA).first().isEmpty())
+        assertEquals(1, repo.observeCategory(Category.PESSOA, null).first().size)
+    }
+
+    @Test fun save_replacesGallery_andDeletesRemovedFiles() = runTest {
+        val id = repo.save(person("Caio", Subcategory.UFU, gallery = listOf("images/a.jpg", "images/b.jpg")))
+        val draft = repo.loadDraft(id)!!
+        repo.save(draft.copy(gallery = listOf("images/b.jpg", "images/c.jpg")))
+        assertEquals(listOf("images/a.jpg"), deleter.deleted)
+        assertEquals(listOf("images/b.jpg", "images/c.jpg"), repo.observeArticle(id).first()!!.orderedGallery.map { it.path })
+    }
+
+    @Test fun save_changingProfileImage_deletesOldFile() = runTest {
+        val id = repo.save(person("Duda", Subcategory.OUTROS, image = "images/old.jpg"))
+        val draft = repo.loadDraft(id)!!
+        repo.save(draft.copy(article = draft.article.copy(imagePath = "images/new.jpg")))
+        assertEquals(listOf("images/old.jpg"), deleter.deleted)
+    }
+
+    @Test fun delete_person_removesLinksAndFiles() = runTest {
+        val p = repo.save(person("Eva", Subcategory.FAMILIA, image = "images/p.jpg", gallery = listOf("images/g1.jpg")))
+        val m = repo.save(media("Filme", listOf(p)))
+        assertEquals(listOf(p), repo.observeLinkedPeople(m).first().map { it.id })
+        repo.delete(p)
+        assertTrue(repo.observeLinkedPeople(m).first().isEmpty())
+        assertNull(repo.observeArticle(p).first())
+        assertEquals(setOf("images/p.jpg", "images/g1.jpg"), deleter.deleted.toSet())
+        assertEquals(emptyList<Long>(), repo.loadDraft(m)!!.linkedPeople)
+    }
+
+    @Test fun delete_parentPlace_keepsChildrenWithNullParent() = runTest {
+        val br = repo.save(place("Brasil"))
+        val mg = repo.save(place("Minas Gerais", br))
+        repo.delete(br)
+        val child = repo.observeArticle(mg).first()!!.article
+        assertNull(child.parentId)
+    }
+
+    @Test fun appearances_returnsMediaLinkingPerson() = runTest {
+        val p = repo.save(person("Fabi", Subcategory.UFU))
+        val m1 = repo.save(media("Livro X", listOf(p)))
+        repo.save(media("Outro"))
+        assertEquals(listOf(m1), repo.observeAppearances(p).first().map { it.id })
+    }
+
+    @Test fun placeTrail_returnsRootFirst() = runTest {
+        val br = repo.save(place("Brasil"))
+        val mg = repo.save(place("Minas Gerais", br))
+        val ub = repo.save(place("Uberaba", mg))
+        assertEquals(listOf("Brasil", "Minas Gerais"), repo.placeTrail(ub).map { it.title })
+        assertEquals(listOf("Uberaba"), repo.observeChildPlaces(mg).first().map { it.title })
+    }
+
+    @Test fun placeTrail_terminatesOnCycle() = runTest {
+        val a = repo.save(place("A"))
+        val b = repo.save(place("B", a))
+        val draftA = repo.loadDraft(a)!!
+        repo.save(draftA.copy(article = draftA.article.copy(parentId = b)))
+        val trail = repo.placeTrail(a)
+        assertTrue(trail.size <= 2)
+    }
+
+    @Test fun descendantPlaceIds_includesGrandchildren() = runTest {
+        val br = repo.save(place("Brasil"))
+        val mg = repo.save(place("Minas Gerais", br))
+        val ub = repo.save(place("Uberaba", mg))
+        repo.save(place("Outro"))
+        assertEquals(setOf(mg, ub), repo.descendantPlaceIds(br))
+    }
+
+    @Test fun search_matchesTitleNicknamesOriginalTitleDescription_caseAndAccentInsensitive() = runTest {
+        repo.save(person("João Pedro", Subcategory.IFTM))
+        val nick = person("Gabriel", Subcategory.UFU)
+        repo.save(nick.copy(article = nick.article.copy(nicknames = "Gabs, Biel")))
+        val film = media("Cidade de Deus")
+        repo.save(film.copy(article = film.article.copy(originalTitle = "City of God")))
+        val desc = place("Uberaba")
+        repo.save(desc.copy(article = desc.article.copy(description = "Terra do zebu e do Ônibus")))
+        assertEquals(listOf("João Pedro"), repo.search("joao").map { it.title })
+        assertEquals(listOf("Gabriel"), repo.search("BIEL").map { it.title })
+        assertEquals(listOf("Cidade de Deus"), repo.search("city of").map { it.title })
+        assertEquals(listOf("Uberaba"), repo.search("onibus").map { it.title })
+        assertTrue(repo.search("   ").isEmpty())
+    }
+
+    @Test fun counts_perCategory() = runTest {
+        repo.save(person("A", Subcategory.IFTM))
+        repo.save(person("B", Subcategory.IFTM))
+        repo.save(place("C"))
+        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 1, Category.MIDIA to 0), repo.observeCounts().first())
+    }
+
+    @Test fun recent_ordersByUpdatedAtDesc() = runTest {
+        repo.save(person("Velho", Subcategory.IFTM))
+        now = 5_000L
+        repo.save(place("Novo"))
+        assertEquals(listOf("Novo", "Velho"), repo.observeRecent(10).first().map { it.title })
+    }
+
+    @Test fun summary_excerptCutsAtWord() = runTest {
+        val long = "palavra ".repeat(40).trim()
+        val d = person("H", Subcategory.IFTM)
+        val id = repo.save(d.copy(article = d.article.copy(description = long)))
+        val excerpt = repo.observeAll().first().single { it.id == id }.excerpt
+        assertTrue(excerpt.length <= 161)
+        assertTrue(excerpt.endsWith("…"))
+        assertTrue(excerpt.removeSuffix("…").split(" ").all { it == "palavra" })
+    }
+}
