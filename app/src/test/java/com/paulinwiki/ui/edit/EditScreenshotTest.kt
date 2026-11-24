@@ -2,6 +2,7 @@ package com.paulinwiki.ui.edit
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.paulinwiki.data.images.ImageStore
@@ -32,7 +33,7 @@ class EditScreenshotTest {
 
     @Before fun setUp() = installSyncImageLoader(app)
 
-    private fun show(pick: (SampleData.Ids) -> Long, name: String) {
+    private fun show(pick: (SampleData.Ids) -> Long, name: String, waitFor: String? = null) {
         val db = inMemoryDb()
         val images = ImageStore(app.filesDir, app.contentResolver)
         val repo = com.paulinwiki.data.WikiRepository(db, images) { 1_000L }
@@ -42,6 +43,8 @@ class EditScreenshotTest {
         compose.setContent {
             PaulinWikiTheme(darkTheme = false) { Surface { EditArticleScreen(vm, onCancel = {}, onSaved = {}, onSearchCover = null) } }
         }
+        // Lugares e pessoas chegam do banco de forma assíncrona: espera antes de capturar.
+        waitFor?.let { text -> compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
         compose.capture(name)
     }
 
@@ -62,7 +65,7 @@ class EditScreenshotTest {
     }
 
     @Test fun edit_place() {
-        show({ it.uberaba }, "edit_place")
+        show({ it.uberaba }, "edit_place", waitFor = "Minas Gerais")
         compose.onNodeWithText("Localizado em").assertExists()
         compose.onNodeWithText("Minas Gerais").assertExists()
     }
