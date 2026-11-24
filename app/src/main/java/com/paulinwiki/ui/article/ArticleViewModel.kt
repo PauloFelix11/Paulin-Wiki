@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class ArticleState(
@@ -92,6 +93,10 @@ class ArticleViewModel(
 ) : ViewModel() {
     val state: StateFlow<ArticleState?> =
         articleStateFlow(repo, id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** true quando a página não existe (foi apagada, ou o link é antigo). */
+    val missing: StateFlow<Boolean> =
+        repo.observeArticle(id).map { it == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     suspend fun delete() = repo.delete(id)
 }

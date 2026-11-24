@@ -80,10 +80,17 @@ fun ArticleRouteScreen(
     val container = appContainer()
     val vm = viewModel(key = "article-$id") { ArticleViewModel(container.repository, id) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val missing by vm.missing.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = state
-    if (s == null) {
+    if (s == null && missing) {
+        Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Página não encontrada", style = MaterialTheme.typography.titleLarge)
+            Text("Ela pode ter sido apagada.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onBack) { Text("Voltar") }
+        }
+    } else if (s == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
         ArticleScreen(
@@ -91,7 +98,7 @@ fun ArticleRouteScreen(
             today = vm.today(),
             onBack = onBack,
             onEdit = { onEdit(id) },
-            onDelete = { scope.launch { onBack(); vm.delete() } },
+            onDelete = { scope.launch { vm.delete(); onBack() } },
             onOpenArticle = onOpenArticle,
             onOpenCategory = onOpenCategory,
             onOpenUrl = { openExternal(context, it) },
