@@ -1,10 +1,6 @@
 package com.paulinwiki.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -18,6 +14,7 @@ import com.paulinwiki.ui.edit.CoverSearchSheet
 import com.paulinwiki.ui.edit.EditRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
 import com.paulinwiki.ui.search.SearchRouteScreen
+import com.paulinwiki.ui.settings.SettingsRouteScreen
 
 @Composable
 fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -67,11 +64,7 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
         composable<SearchRoute> {
             SearchRouteScreen(onBack = { navController.popBackStack() }, onOpen = { navController.navigate(ArticleRoute(it)) })
         }
-        composable<SettingsRoute> { Placeholder("Configurações") }
+        composable<SettingsRoute> { SettingsRouteScreen() }
     }
 }
 
-@Composable
-private fun Placeholder(text: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(text) }
-}

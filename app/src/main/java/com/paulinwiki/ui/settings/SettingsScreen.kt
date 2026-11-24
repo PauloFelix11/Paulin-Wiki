@@ -1,0 +1,154 @@
+package com.paulinwiki.ui.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.paulinwiki.BuildConfig
+import com.paulinwiki.ui.appContainer
+import com.paulinwiki.ui.openExternal
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun SettingsRouteScreen() {
+    val container = appContainer()
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val vm = viewModel {
+        SettingsViewModel(
+            container.settings,
+            container.backup,
+            open = { requireNotNull(resolver.openInputStream(it)) { "Não foi possível abrir o arquivo" } },
+            create = { requireNotNull(resolver.openOutputStream(it, "wt")) { "Não foi possível criar o arquivo" } },
+        )
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let(vm::export)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(vm::inspect)
+    }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        state.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
+    }
+    Box(Modifier.fillMaxSize()) {
+        SettingsContent(
+            state = state,
+            version = BuildConfig.VERSION_NAME,
+            onSaveKey = vm::saveKey,
+            onExport = { exportLauncher.launch(vm.suggestedFileName()) },
+            onImport = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
+            onConfirmImport = vm::confirmImport,
+            onCancelImport = vm::cancelImport,
+            onOpenUrl = { openExternal(context, it) },
+        )
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun Heading(text: String) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(text, style = MaterialTheme.typography.headlineSmall)
+        HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+fun SettingsContent(
+    state: SettingsState,
+    version: String,
+    onSaveKey: (String) -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onConfirmImport: () -> Unit,
+    onCancelImport: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    var key by remember { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Configurações", style = MaterialTheme.typography.headlineMedium)
+        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        Heading("Busca de capas")
+        Text(
+            if (state.tmdbKeySet) "Chave do TMDB configurada ✓ Filmes e séries usam o TMDB em português."
+            else "Sem chave do TMDB: filmes usam a Wikipédia e séries usam TVmaze e Wikipédia. " +
+                "Com uma chave grátis do TMDB, a busca entende melhor os títulos em português.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it },
+            label = { Text("Chave da API do TMDB") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(onClick = { onSaveKey(key); key = "" }, enabled = key.isNotBlank()) { Text("Salvar chave") }
+        if (state.tmdbKeySet) TextButton(onClick = { onSaveKey("") }) { Text("Remover chave") }
+        TextButton(onClick = { onOpenUrl("https://www.themoviedb.org/settings/api") }) { Text("Como conseguir uma chave") }
+
+        Heading("Backup")
+        Text(
+            "Seus dados ficam só neste celular. Exporte um backup de vez em quando e guarde o arquivo " +
+                "(por exemplo, no Google Drive). Ele leva todas as páginas e fotos.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(onClick = onExport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup") }
+        OutlinedButton(onClick = onImport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Importar backup") }
+
+        Heading("Sobre")
+        Text("PaulinWiki versão $version", style = MaterialTheme.typography.bodyMedium)
+    }
+
+    state.pendingImport?.let { info ->
+        val date = DateTimeFormatter.ofPattern("dd/MM/yyyy").format(Instant.ofEpochMilli(info.exportedAt).atZone(ZoneId.systemDefault()))
+        AlertDialog(
+            onDismissRequest = onCancelImport,
+            title = { Text("Restaurar backup?") },
+            text = {
+                Text("Substituir todos os dados atuais por este backup? (${info.articles} páginas, ${info.images} fotos, de $date)\n\nIsso não pode ser desfeito.")
+            },
+            confirmButton = { TextButton(onClick = onConfirmImport) { Text("Substituir") } },
+            dismissButton = { TextButton(onClick = onCancelImport) { Text("Cancelar") } },
+        )
+    }
+}
