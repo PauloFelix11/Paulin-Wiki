@@ -62,14 +62,13 @@ class AiFillViewModelTest {
         v.setNotes("notas")
         v.run(ana, Subcategory.IFTM)
         v.preview()
+        v.toggle("ocupacao")
         val out = v.applyTo(ana)
-        assertEquals("Engenheira", out.occupation)
+        assertEquals("Arquiteta", out.occupation)
         assertEquals("Ama gatos", out.trivia)
         assertEquals(3L, out.parentId)
         assertEquals("images/a.jpg", out.imagePath)
         assertEquals(9L, out.tmdbId)
-        v.toggle("ocupacao")
-        assertEquals("Arquiteta", v.applyTo(ana).occupation)
     }
 
     @Test fun error_keepsNotes() = runTest {
@@ -90,5 +89,34 @@ class AiFillViewModelTest {
         v.setNotes("notas")
         v.run(ana, Subcategory.IFTM)
         assertEquals(0.0021, v.preview().costUsd, 1e-9)
+    }
+
+    /** Revisão #2: a prévia antiga não pode sobrescrever o que Paulin digitou depois. */
+    @Test fun applyTo_skipsFieldsChangedSinceRun() = runTest {
+        val v = vm(mapOf("curiosidades" to "Ama gatos", "cidade_natal" to "Uberaba"))
+        v.setNotes("notas")
+        v.run(ana, Subcategory.IFTM)
+        v.preview()
+        val edited = ana.copy(trivia = "Escrito à mão")
+        val out = v.applyTo(edited)
+        assertEquals("Escrito à mão", out.trivia)
+        assertEquals("Uberaba", out.hometown)
+    }
+
+    @Test fun applyTo_resetsToNotes() = runTest {
+        val v = vm(mapOf("curiosidades" to "Ama gatos"))
+        v.setNotes("notas")
+        v.run(ana, Subcategory.IFTM)
+        v.preview()
+        v.applyTo(ana)
+        assertEquals(AiFillState.Input("notas"), v.state.value)
+    }
+
+    /** Revisão #3: valores que não podem ser aplicados não aparecem na prévia. */
+    @Test fun preview_omitsValuesThatCannotBeApplied() = runTest {
+        val filme = Article(category = Category.MIDIA, title = "X")
+        val v = vm(mapOf("status" to "Assistido", "nota" to "9/10", "genero" to "Drama"))
+        v.run(filme, Subcategory.FILME)
+        assertEquals(listOf("genero"), v.preview().items.map { it.field.key })
     }
 }

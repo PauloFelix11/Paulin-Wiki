@@ -44,7 +44,7 @@ fun AiFillSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
     val vm = viewModel(key = "ai-fill") { AiFillViewModel(container.claude) }
     val state by vm.state.collectAsStateWithLifecycle()
     val draft = editVm.ui.draft
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = { vm.backToNotes(); onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         AiFillContent(
             state = state,
             category = draft.article.category,

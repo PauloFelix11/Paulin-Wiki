@@ -68,9 +68,11 @@ class SettingsViewModelTest {
 
     private val workScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val cacheDirs = mutableListOf<File>()
+
     private fun vm() = SettingsViewModel(
         settings,
-        BackupManager(db, filesDir, tmp.newFolder()) { 5_000L },
+        BackupManager(db, filesDir, tmp.newFolder().also { cacheDirs += it }) { 5_000L },
         open = { File(it.path!!).inputStream() },
         create = { File(it.path!!).outputStream() },
         workScope = workScope,
@@ -138,7 +140,10 @@ class SettingsViewModelTest {
         v.confirmImport()
         store.clear()
         withContext(Dispatchers.Default) {
-            withTimeout(10_000) { while (db.articles().allArticles().size != 8) delay(50) }
+            // Espera a importação terminar de verdade (banco restaurado e pasta temporária apagada).
+            withTimeout(10_000) {
+                while (db.articles().allArticles().size != 8 || cacheDirs.any { d -> d.listFiles().orEmpty().any { it.name.startsWith("import-") } }) delay(50)
+            }
         }
         assertEquals(8, db.articles().allArticles().size)
     }

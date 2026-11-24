@@ -65,7 +65,7 @@ class ClaudeAssistant(
         val tool = stringsTool(
             name = FILL_TOOL,
             description = "Devolve os valores propostos para os campos da página (null quando não houver).",
-            fields = fields.associate { it.key to it.label },
+            fields = fields.associate { it.key to it.hint },
         )
         val (input, cost) = run(
             client = clientFactory(key),

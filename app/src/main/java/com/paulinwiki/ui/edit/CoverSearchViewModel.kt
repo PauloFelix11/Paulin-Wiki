@@ -74,9 +74,12 @@ class CoverSearchViewModel(
         _state.value = CoverUiState.Loading
         job = viewModelScope.launch {
             _state.value = try {
-                CoverUiState.Results(finder.findCovers(sub, text.trim()).covers, emptyList())
+                CoverUiState.Results(finder.findCovers(sub, text.trim()).covers.distinctBy { it.imageUrl }, emptyList())
             } catch (e: AiError) {
                 CoverUiState.Error(e.message ?: "Erro na busca com IA")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                CoverUiState.Error("Erro na busca com IA: ${e.message ?: e::class.simpleName}")
             }
         }
     }

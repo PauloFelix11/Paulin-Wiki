@@ -152,4 +152,11 @@ class ClaudeAssistantTest {
         assertNull(r.covers[1].year)
         assertTrue("web_search" in body())
     }
+
+    @Test fun statusField_listsAllowedValues() = runTest {
+        ok("tool_use_midia.json")
+        assistant().fill(filme, Subcategory.FILME, "")
+        val b = body()
+        assertTrue(b, "Quero ver" in b && "Em andamento" in b && "Abandonado" in b)
+    }
 }

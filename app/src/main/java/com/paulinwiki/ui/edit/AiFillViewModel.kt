@@ -48,8 +48,12 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
                 val items = AiFields.forArticle(article.category, sub).mapNotNull { f ->
                     val proposed = result.values[f.key]?.trim().orEmpty()
                     val current = f.get(article)
-                    if (proposed.isEmpty() || proposed == current.trim()) null
-                    else PreviewItem(f, current, proposed, selected = current.isBlank())
+                    when {
+                        proposed.isEmpty() || proposed == current.trim() -> null
+                        // Valor que o campo não aceita (ex.: status fora da lista, nota "11"): não aparece.
+                        f.set(article, proposed) == article -> null
+                        else -> PreviewItem(f, current, proposed, selected = current.isBlank())
+                    }
                 }
                 AiFillState.Preview(items, replaceFilled = false, costUsd = result.costUsd)
             } catch (e: AiError) {
@@ -72,10 +76,17 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
         p.copy(replaceFilled = on, items = p.items.map { it.copy(selected = on || it.current.isBlank()) })
     }
 
-    /** Aplica os valores marcados. Só campos de texto: nunca ligações, foto nem grupos. */
+    /**
+     * Aplica os valores marcados e volta para as anotações (a prévia não fica velha).
+     * Campos que mudaram no formulário depois da consulta são mantidos como estão.
+     * Só campos de texto: nunca ligações, foto nem grupos.
+     */
     fun applyTo(article: Article): Article {
         val p = _state.value as? AiFillState.Preview ?: return article
-        return p.items.filter { it.selected }.fold(article) { a, item -> item.field.set(a, item.proposed) }
+        _state.value = AiFillState.Input(notes)
+        return p.items
+            .filter { it.selected && it.field.get(article) == it.current }
+            .fold(article) { a, item -> item.field.set(a, item.proposed) }
     }
 
     fun backToNotes() {

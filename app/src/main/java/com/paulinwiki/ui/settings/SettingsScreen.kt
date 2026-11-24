@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -131,6 +133,7 @@ fun SettingsContent(
             label = { Text("Chave da API do TMDB") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = { onSaveKey(key); key = "" }, enabled = key.isNotBlank()) { Text("Salvar chave") }
@@ -149,6 +152,7 @@ fun SettingsContent(
             label = { Text("Chave da API da Anthropic") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = { onSaveAnthropicKey(anthropicKey); anthropicKey = "" }, enabled = anthropicKey.isNotBlank()) { Text("Salvar chave da Anthropic") }

@@ -186,6 +186,19 @@ class CoverSearchViewModelTest {
         assertEquals(CoverUiState.Idle, v.state.value)
     }
 
+    @Test fun queryWithAi_dedupesUrls() = runTest {
+        val dup = CoverResult("https://a/1.jpg", "A", null, null, null, "IA")
+        val v = vm(wiki, ai = { _, _ -> com.paulinwiki.ai.AiCoverResult(listOf(dup, dup.copy(title = "B")), 0.0) })
+        v.queryWithAi(Subcategory.FILME, "x")
+        assertEquals(1, (v.settled() as CoverUiState.Results).items.size)
+    }
+
+    @Test fun queryWithAi_unexpectedError_showsMessage() = runTest {
+        val v = vm(wiki, ai = { _, _ -> throw IllegalStateException("bloco desconhecido") })
+        v.queryWithAi(Subcategory.FILME, "x")
+        assertTrue(v.settled() is CoverUiState.Error)
+    }
+
     @Test fun cover_sheet_results() {
         var picked: CoverResult? = null
         val items = listOf(

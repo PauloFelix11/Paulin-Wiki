@@ -17,19 +17,25 @@ data class AiField(
     val personal: Boolean,
     val get: (Article) -> String,
     val set: (Article, String) -> Article,
+    /** Descrição enviada à IA no esquema da ferramenta (padrão: o rótulo). */
+    val hint: String = label,
 )
 
 object AiFields {
     private fun text(key: String, label: String, personal: Boolean, get: (Article) -> String, set: (Article, String) -> Article) =
         AiField(key, label, personal, get, set)
 
-    private val status = AiField("status", "Status", true, { it.status?.label.orEmpty() }) { a, v ->
-        MediaStatus.entries.firstOrNull { it.label.equals(v.trim(), ignoreCase = true) }?.let { a.copy(status = it) } ?: a
-    }
+    private val status = AiField(
+        "status", "Status", true, { it.status?.label.orEmpty() },
+        { a, v -> MediaStatus.entries.firstOrNull { it.label.equals(v.trim(), ignoreCase = true) }?.let { a.copy(status = it) } ?: a },
+        hint = "Status: exatamente um destes: " + MediaStatus.entries.joinToString(", ") { it.label },
+    )
 
-    private val rating = AiField("nota", "Nota (0 a 10)", true, { a -> a.ratingTenths?.let(Rating::format).orEmpty() }) { a, v ->
-        Rating.parse(v)?.let { a.copy(ratingTenths = it) } ?: a
-    }
+    private val rating = AiField(
+        "nota", "Nota (0 a 10)", true, { a -> a.ratingTenths?.let(Rating::format).orEmpty() },
+        { a, v -> Rating.parse(v)?.let { a.copy(ratingTenths = it) } ?: a },
+        hint = "Nota de 0 a 10 com no máximo uma casa decimal, só o número (ex.: 8,5)",
+    )
 
     fun forArticle(category: Category, sub: Subcategory?): List<AiField> = when (category) {
         Category.PESSOA -> listOf(
