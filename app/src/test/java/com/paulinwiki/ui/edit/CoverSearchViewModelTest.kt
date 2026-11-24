@@ -19,6 +19,7 @@ import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,8 +46,17 @@ class CoverSearchViewModelTest {
 
     private fun images() = ImageStore(tmp.newFolder(), ApplicationProvider.getApplicationContext<android.app.Application>().contentResolver)
 
-    private fun vm(rules: List<Pair<String, String?>>, key: String? = null, download: suspend (String) -> ByteArray = { throw IOException() }) =
-        CoverSearchViewModel(CoverSearch(FakeFetcher(rules)) { key }, download, images())
+    private fun vm(
+        rules: List<Pair<String, String?>>,
+        key: String? = null,
+        download: suspend (String) -> ByteArray = { throw IOException() },
+        error: (String) -> Throwable = { IOException("falha simulada") },
+        online: Boolean = true,
+    ) = CoverSearchViewModel(
+        CoverSearch(FakeFetcher(rules, error), retryDelay = {}) { key },
+        download, images(),
+        hasTmdbKey = { key != null }, isOnline = { online },
+    )
 
     private suspend fun CoverSearchViewModel.settled() = state.first { it !is CoverUiState.Loading && it !is CoverUiState.Idle }
 
@@ -55,20 +65,50 @@ class CoverSearchViewModelTest {
         v.query(Subcategory.FILME, "Interestelar")
         val s = v.settled() as CoverUiState.Results
         assertEquals("Interstellar", s.items.first().title)
-        assertTrue(s.failedSources.isEmpty())
+        assertTrue(s.failures.isEmpty())
     }
 
-    @Test fun allSourcesFail_showsOfflineMessage() = runTest {
-        val v = vm(emptyList())
+    @Test fun offline_saysNoInternet() = runTest {
+        val v = vm(emptyList(), error = { java.net.UnknownHostException() })
         v.query(Subcategory.LIVRO, "Dom Casmurro")
-        assertEquals(CoverUiState.Error("Sem conexão; tente de novo ou escolha da galeria"), v.settled())
+        assertEquals(CoverUiState.Error("Sem conexão com a internet."), v.settled())
+    }
+
+    @Test fun deviceOffline_saysNoInternet() = runTest {
+        val v = vm(emptyList(), online = false)
+        v.query(Subcategory.LIVRO, "Dom Casmurro")
+        assertEquals(CoverUiState.Error("Sem conexão com a internet."), v.settled())
+    }
+
+    /** O bug relatado: nos dados móveis as fontes respondem 429 e o app dizia "sem conexão". */
+    @Test fun allSourcesRateLimited_isNotReportedAsOffline() = runTest {
+        val v = vm(emptyList(), error = { com.paulinwiki.covers.HttpStatusException(429, 30) })
+        v.query(Subcategory.FILME, "Interestelar")
+        val message = (v.settled() as CoverUiState.Error).message
+        assertFalse(message, "Sem conexão" in message)
+        assertTrue(message, "Wikipédia (limite de acesso)" in message)
+    }
+
+    @Test fun tmdbHint_forFilmsWithoutKey() = runTest {
+        val noKey = vm(emptyList(), error = { com.paulinwiki.covers.HttpStatusException(429, 30) })
+        noKey.query(Subcategory.FILME, "x")
+        noKey.settled()
+        assertTrue(noKey.tmdbHint.value)
+        val withKey = vm(emptyList(), key = "k", error = { com.paulinwiki.covers.HttpStatusException(429, 30) })
+        withKey.query(Subcategory.FILME, "x")
+        withKey.settled()
+        assertFalse(withKey.tmdbHint.value)
+        val book = vm(emptyList(), error = { com.paulinwiki.covers.HttpStatusException(429, 30) })
+        book.query(Subcategory.LIVRO, "x")
+        book.settled()
+        assertFalse(book.tmdbHint.value)
     }
 
     @Test fun partialFailure_keepsResultsAndListsFailed() = runTest {
         val v = vm(listOf("themoviedb" to null) + wiki, key = "k")
         v.query(Subcategory.FILME, "x")
         val s = v.settled() as CoverUiState.Results
-        assertEquals(listOf("TMDB"), s.failedSources)
+        assertEquals(listOf("TMDB"), s.failures.map { it.source })
         assertTrue(s.items.isNotEmpty())
     }
 
@@ -111,13 +151,13 @@ class CoverSearchViewModelTest {
                 Surface {
                     CoverSearchContent(
                         query = "Interestelar", onQueryChange = {}, onSearch = {},
-                        state = CoverUiState.Results(items, listOf("TMDB")),
+                        state = CoverUiState.Results(items, listOf(com.paulinwiki.covers.SourceFailure("TMDB", com.paulinwiki.covers.FailureKind.LIMITE))),
                         onPick = { picked = it }, onImageSearch = {}, onGallery = {},
                     )
                 }
             }
         }
-        compose.onNodeWithText("Algumas fontes não responderam: TMDB").assertExists()
+        compose.onNodeWithText("Algumas fontes não responderam: TMDB (limite de acesso)").assertExists()
         compose.capture("cover_sheet_results")
         compose.onNodeWithText("City of God").performClick()
         assertEquals("https://c", picked?.imageUrl)

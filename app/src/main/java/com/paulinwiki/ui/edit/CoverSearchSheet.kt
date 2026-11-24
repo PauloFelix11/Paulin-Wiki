@@ -46,11 +46,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.SubcomposeAsyncImage
 import com.paulinwiki.covers.CoverResult
+import com.paulinwiki.covers.failureSummary
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.InfoLinks
 import com.paulinwiki.ui.appContainer
 import com.paulinwiki.ui.components.icon
 import com.paulinwiki.ui.openExternal
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Janela de busca de capa pelo nome, aberta a partir da edição de uma mídia. */
@@ -58,8 +60,15 @@ import kotlinx.coroutines.launch
 @Composable
 fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
     val container = appContainer()
-    val vm = viewModel { CoverSearchViewModel(container.coverSearch, container.http::getBytes, container.images) }
+    val vm = viewModel {
+        CoverSearchViewModel(
+            container.coverSearch, container.http::getBytes, container.images,
+            hasTmdbKey = { container.settings.tmdbKey.first() != null },
+            isOnline = container::isOnline,
+        )
+    }
     val state by vm.state.collectAsStateWithLifecycle()
+    val tmdbHint by vm.tmdbHint.collectAsStateWithLifecycle()
     val edit = editVm.ui
     val sub = edit.draft.subcategories.firstOrNull()
     var query by remember { mutableStateOf(edit.draft.article.title) }
@@ -89,6 +98,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
                 },
                 onImageSearch = { if (sub != null) openExternal(context, InfoLinks.imageSearch(sub, query)) },
                 onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                tmdbHint = tmdbHint,
             )
             if (downloading) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -104,6 +114,7 @@ fun CoverSearchContent(
     onPick: (CoverResult) -> Unit,
     onImageSearch: () -> Unit,
     onGallery: () -> Unit,
+    tmdbHint: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Buscar capa", style = MaterialTheme.typography.titleLarge)
@@ -120,9 +131,9 @@ fun CoverSearchContent(
             CoverUiState.Loading -> Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is CoverUiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
             is CoverUiState.Results -> {
-                if (state.failedSources.isNotEmpty()) {
+                if (state.failures.isNotEmpty()) {
                     Text(
-                        "Algumas fontes não responderam: ${state.failedSources.joinToString(", ")}",
+                        "Algumas fontes não responderam: ${failureSummary(state.failures)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -157,6 +168,9 @@ fun CoverSearchContent(
                     }
                 }
             }
+        }
+        if (tmdbHint) {
+            Text(CoverSearchViewModel.TMDB_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         OutlinedButton(onClick = onImageSearch, modifier = Modifier.fillMaxWidth()) { Text("Buscar no Google Imagens") }
         OutlinedButton(onClick = onGallery, modifier = Modifier.fillMaxWidth()) { Text("Escolher da galeria") }

@@ -58,4 +58,38 @@ class CoverSearchTest {
         assertTrue(result.results.isEmpty())
         assertEquals(listOf("Google Books", "Open Library"), result.failedSources)
     }
+
+    @Test fun rateLimitedThenOk_retriesOnce() = runTest {
+        val delays = mutableListOf<Long>()
+        val fetcher = ScriptedFetcher(
+            mapOf(
+                "pt.wikipedia.org" to mutableListOf<Any>(HttpStatusException(429, 2), "wikipedia_pt_film.json"),
+                "titles=" to mutableListOf<Any>("wikipedia_en_titles.json"),
+                "en.wikipedia.org" to mutableListOf<Any>(HttpStatusException(429, 2), "wikipedia_en_search.json"),
+            ),
+        )
+        val result = CoverSearch(fetcher, retryDelay = { delays += it }) { null }.search(Subcategory.FILME, "x")
+        assertTrue(result.results.isNotEmpty())
+        assertTrue(result.failures.isEmpty())
+        assertEquals(listOf(2L), delays)
+    }
+
+    @Test fun longRetryAfter_noRetry() = runTest {
+        val fetcher = FakeFetcher(emptyList()) { HttpStatusException(429, 30) }
+        val result = CoverSearch(fetcher, retryDelay = { error("não devia esperar") }) { null }.search(Subcategory.ALBUM, "x")
+        assertEquals(listOf(FailureKind.LIMITE, FailureKind.LIMITE), result.failures.map { it.kind })
+        assertEquals(1, fetcher.requests.count { "itunes" in it.url })
+    }
+
+    @Test fun timeout_retriesOnce() = runTest {
+        val fetcher = ScriptedFetcher(mapOf("itunes" to mutableListOf<Any>(java.net.SocketTimeoutException(), "itunes_album.json")))
+        val result = CoverSearch(fetcher, retryDelay = {}) { null }.search(Subcategory.ALBUM, "x")
+        assertTrue(result.results.any { it.source == "iTunes" })
+        assertEquals(2, fetcher.requests.count { "itunes" in it.url })
+    }
+
+    @Test fun offline_whenEverySourceIsOffline() = runTest {
+        val result = CoverSearch(FakeFetcher(emptyList()) { java.net.UnknownHostException() }, retryDelay = {}) { null }.search(Subcategory.LIVRO, "x")
+        assertTrue(result.offline)
+    }
 }

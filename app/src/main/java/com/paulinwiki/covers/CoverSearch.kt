@@ -3,19 +3,24 @@ package com.paulinwiki.covers
 import com.paulinwiki.domain.Subcategory
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 
 data class CoverSearchResult(
     val results: List<CoverResult>,
-    val failedSources: List<String>,
+    val failures: List<SourceFailure>,
     val sources: List<String> = emptyList(),
 ) {
-    val allFailed: Boolean get() = sources.isNotEmpty() && failedSources.size == sources.size
+    val failedSources: List<String> get() = failures.map { it.source }
+    val allFailed: Boolean get() = sources.isNotEmpty() && failures.size == sources.size
+    val offline: Boolean get() = failures.isNotEmpty() && failures.all { it.kind == FailureKind.OFFLINE }
 }
 
 /** Consulta, em paralelo, as fontes de capa do tipo de mídia. Uma fonte com erro não derruba as outras. */
 class CoverSearch(
     private val fetcher: HttpFetcher,
+    private val retryDelay: suspend (Long) -> Unit = { delay(it * 1000) },
     private val tmdbKey: suspend () -> String?,
 ) {
     fun sourcesFor(sub: Subcategory, tmdbKey: String?): List<CoverSource> {
@@ -32,11 +37,30 @@ class CoverSearch(
 
     suspend fun search(sub: Subcategory, query: String): CoverSearchResult = coroutineScope {
         val sources = sourcesFor(sub, tmdbKey())
-        val outcomes = sources.map { source ->
-            async { source.name to runCatching { source.search(query, fetcher) } }
-        }.awaitAll()
-        val results = outcomes.flatMap { it.second.getOrDefault(emptyList()) }.distinctBy { it.imageUrl }
-        val failed = outcomes.filter { it.second.isFailure }.map { it.first }
-        CoverSearchResult(results, failed, sources.map { it.name })
+        val outcomes = sources.map { source -> async { searchWithRetry(source, query) } }.awaitAll()
+        val results = outcomes.flatMap { it.first }.distinctBy { it.imageUrl }
+        val failures = outcomes.mapNotNull { it.second }
+        CoverSearchResult(results, failures, sources.map { it.name })
+    }
+
+    /** Tenta a fonte; se ela demorou ou pediu para esperar pouco (≤ 3 s), tenta mais uma vez. */
+    private suspend fun searchWithRetry(source: CoverSource, query: String): Pair<List<CoverResult>, SourceFailure?> {
+        var lastFailure: SourceFailure? = null
+        repeat(2) { attempt ->
+            try {
+                return source.search(query, fetcher) to null
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val failure = classify(source.name, e)
+                lastFailure = failure
+                val wait = when {
+                    failure.kind == FailureKind.DEMOROU -> 1L
+                    failure.kind == FailureKind.LIMITE && (failure.retryAfterSeconds ?: Long.MAX_VALUE) <= 3 -> failure.retryAfterSeconds!!
+                    else -> return emptyList<CoverResult>() to failure
+                }
+                if (attempt == 0) retryDelay(wait)
+            }
+        }
+        return emptyList<CoverResult>() to lastFailure
     }
 }

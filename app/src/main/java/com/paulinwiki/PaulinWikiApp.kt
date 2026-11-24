@@ -2,6 +2,8 @@ package com.paulinwiki
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.paulinwiki.covers.CoverSearch
 import com.paulinwiki.covers.OkHttpFetcher
 import com.paulinwiki.data.WikiRepository
@@ -29,6 +31,13 @@ class AppContainer(val context: Context) {
     val http: OkHttpFetcher by lazy { OkHttpFetcher() }
     val settings: SettingsStore by lazy { SettingsStore(context) }
     val coverSearch: CoverSearch by lazy { CoverSearch(http) { settings.tmdbKey.first() } }
+
+    /** Há uma rede com internet ativa? (Wi-Fi ou dados móveis) */
+    fun isOnline(): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
     val backup: BackupManager by lazy { BackupManager(database, context.filesDir, context.cacheDir) }
 }
 
