@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.runtime.Composable
@@ -26,7 +26,7 @@ fun PhotoGrid(paths: List<String>, onClick: (Int) -> Unit, modifier: Modifier = 
                         path = path,
                         placeholderIcon = Icons.Filled.Face,
                         contentDescription = "Foto ${index + 1}",
-                        modifier = Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(4.dp)).clickable { onClick(index) },
+                        modifier = Modifier.weight(1f).aspectRatio(1f).clip(CutCornerShape(4.dp)).clickable { onClick(index) },
                     )
                 }
                 repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }

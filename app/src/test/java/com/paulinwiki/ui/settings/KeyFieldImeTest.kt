@@ -22,7 +22,7 @@ class KeyFieldImeTest {
 
     private fun inputTypeOf(label: String): Int {
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     SettingsContent(
                         state = SettingsState(tmdbKeySet = false, message = null, pendingImport = null, busy = false),

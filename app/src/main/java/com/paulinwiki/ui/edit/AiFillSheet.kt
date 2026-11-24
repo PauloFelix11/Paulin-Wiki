@@ -12,14 +12,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import com.paulinwiki.ui.theme.ArcadeButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -94,7 +94,7 @@ fun AiFillContent(
                     supportingText = state.error?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(onClick = onRun, modifier = Modifier.fillMaxWidth()) { Text("Preencher") }
+                ArcadeButton(onClick = onRun, modifier = Modifier.fillMaxWidth()) { Text("Preencher") }
             }
             AiFillState.Loading -> AiWorking("A IA está trabalhando… pode levar alguns segundos.", onCancel)
             is AiFillState.Preview -> {
@@ -136,9 +136,9 @@ fun AiFillContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onBack) { Text("Voltar") }
+                    ArcadeOutlinedButton(onClick = onBack) { Text("Voltar") }
                     Box(Modifier.weight(1f))
-                    Button(onClick = onApply, enabled = state.items.any { it.selected }) { Text("Aplicar") }
+                    ArcadeButton(onClick = onApply, enabled = state.items.any { it.selected }) { Text("Aplicar") }
                 }
             }
         }
@@ -158,7 +158,7 @@ fun AiWorking(message: String, onCancel: () -> Unit, modifier: Modifier = Modifi
     ) {
         CircularProgressIndicator()
         Text(message, style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onCancel) { Text("Cancelar") }
+        ArcadeOutlinedButton(onClick = onCancel) { Text("Cancelar") }
         Text(
             AI_CANCEL_COST_NOTE,
             style = MaterialTheme.typography.bodySmall,

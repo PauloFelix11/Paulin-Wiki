@@ -17,11 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
+import com.paulinwiki.ui.theme.ArcadeButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -106,7 +106,7 @@ fun HomeScreen(
                     }
                     if (aotd == null) {
                         Text("A wiki ainda está vazia.", style = MaterialTheme.typography.bodyLarge)
-                        Button(onClick = onCreate) {
+                        ArcadeButton(onClick = onCreate) {
                             Icon(Icons.Filled.Add, null)
                             Spacer(Modifier.width(6.dp))
                             Text("Crie sua primeira página")
@@ -120,7 +120,7 @@ fun HomeScreen(
                                 aotd.imagePath,
                                 aotd.category.icon(),
                                 Modifier.width(96.dp).height(if (aotd.category == Category.MIDIA) 144.dp else 96.dp)
-                                    .clip(RoundedCornerShape(6.dp)),
+                                    .clip(CutCornerShape(6.dp)),
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(aotd.title, style = MaterialTheme.typography.headlineSmall)

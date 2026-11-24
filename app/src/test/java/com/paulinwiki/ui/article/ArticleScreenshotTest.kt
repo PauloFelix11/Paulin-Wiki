@@ -35,7 +35,7 @@ class ArticleScreenshotTest {
 
     @Before fun setUp() = installSyncImageLoader(app)
 
-    private fun render(pick: (SampleData.Ids) -> Long, dark: Boolean = false) {
+    private fun render(pick: (SampleData.Ids) -> Long) {
         val state = runBlocking {
             val db = inMemoryDb()
             val repo = testRepository(db, app.filesDir)
@@ -43,7 +43,7 @@ class ArticleScreenshotTest {
             articleStateFlow(repo, pick(ids)).first { it != null }!!.also { db.close() }
         }
         compose.setContent {
-            PaulinWikiTheme(darkTheme = dark) { Surface {
+            PaulinWikiTheme { Surface {
                 ArticleScreen(
                     state = state, today = today, onBack = {}, onEdit = {}, onDelete = {},
                     onOpenArticle = { opened += it }, onOpenCategory = { _, _ -> }, onOpenUrl = { urls += it },
@@ -64,10 +64,6 @@ class ArticleScreenshotTest {
         assertEquals(listOf("https://photos.app.goo.gl/exemplo"), urls)
     }
 
-    @Test fun person_dark() {
-        render({ it.ana }, dark = true)
-        compose.capture("article_person_dark")
-    }
 
     @Test fun place_full() {
         render({ it.uberaba })

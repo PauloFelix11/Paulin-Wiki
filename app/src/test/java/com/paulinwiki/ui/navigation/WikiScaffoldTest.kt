@@ -29,7 +29,7 @@ class WikiScaffoldTest {
         compose.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
 
     @Test fun bottomBarSwitchesTabs_andSearchHidesBars() {
-        compose.setContent { PaulinWikiTheme(darkTheme = false) { WikiScaffold(rememberNavController()) } }
+        compose.setContent { PaulinWikiTheme { WikiScaffold(rememberNavController()) } }
         tab("Início").assertIsSelected()
         compose.capture("scaffold_home")
         tab("Lugares").performClick()

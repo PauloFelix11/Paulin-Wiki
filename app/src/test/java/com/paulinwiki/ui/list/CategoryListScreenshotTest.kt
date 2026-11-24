@@ -45,7 +45,7 @@ class CategoryListScreenshotTest {
         var selected: Subcategory? = Subcategory.LIVRO
         var created = false
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 CategoryListScreen(s, onSelectSub = { selected = it }, onSort = {}, onOpen = {}, onCreate = { created = true })
             }
         }
@@ -60,7 +60,7 @@ class CategoryListScreenshotTest {
     @Test fun list_media() {
         installSyncImageLoader(app)
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 CategoryListScreen(state(Category.MIDIA, SortOrder.NOTA), onSelectSub = {}, onSort = {}, onOpen = {}, onCreate = {})
             }
         }
@@ -71,7 +71,7 @@ class CategoryListScreenshotTest {
 
     @Test fun list_empty() {
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 CategoryListScreen(
                     ListState(Category.LUGAR, Subcategory.BAIRRO, SortOrder.AZ, emptyList(), SortOrder.optionsFor(Category.LUGAR), loaded = true),
                     onSelectSub = {}, onSort = {}, onOpen = {}, onCreate = {},

@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.paulinwiki.ui.theme.ArcadeButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -136,7 +136,7 @@ fun SettingsContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { onSaveKey(key); key = "" }, enabled = key.isNotBlank()) { Text("Salvar chave") }
+        ArcadeButton(onClick = { onSaveKey(key); key = "" }, enabled = key.isNotBlank()) { Text("Salvar chave") }
         if (state.tmdbKeySet) TextButton(onClick = { onSaveKey("") }) { Text("Remover chave") }
         TextButton(onClick = { onOpenUrl("https://www.themoviedb.org/settings/api") }) { Text("Como conseguir uma chave") }
 
@@ -155,7 +155,7 @@ fun SettingsContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = { onSaveAnthropicKey(anthropicKey); anthropicKey = "" }, enabled = anthropicKey.isNotBlank()) { Text("Salvar chave da Anthropic") }
+        ArcadeButton(onClick = { onSaveAnthropicKey(anthropicKey); anthropicKey = "" }, enabled = anthropicKey.isNotBlank()) { Text("Salvar chave da Anthropic") }
         if (state.anthropicKeySet) TextButton(onClick = { onSaveAnthropicKey("") }) { Text("Remover chave da Anthropic") }
         TextButton(onClick = { onOpenUrl("https://platform.claude.com/settings/keys") }) { Text("Como conseguir uma chave da Anthropic") }
         Text("Modelo", style = MaterialTheme.typography.titleMedium)
@@ -186,8 +186,8 @@ fun SettingsContent(
                 "(por exemplo, no Google Drive). Ele leva todas as páginas e fotos.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Button(onClick = onExport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup") }
-        OutlinedButton(onClick = onImport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Importar backup") }
+        ArcadeButton(onClick = onExport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup") }
+        ArcadeOutlinedButton(onClick = onImport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Importar backup") }
 
         Heading("Sobre")
         Text("PaulinWiki versão $version", style = MaterialTheme.typography.bodyMedium)

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
@@ -29,7 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -181,7 +181,7 @@ fun ArticleScreen(
                     }
                 }
                 if (a.category == Category.LUGAR && a.address.isNotBlank()) {
-                    OutlinedButton(
+                    ArcadeOutlinedButton(
                         onClick = { onOpenUrl(InfoLinks.maps(a.address)) },
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                     ) {
@@ -208,7 +208,7 @@ fun ArticleScreen(
                     Sections.GALERIA -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (gallery.isNotEmpty()) PhotoGrid(gallery, onClick = { viewerIndex = it })
                         if (isHttpUrl(a.googlePhotosUrl)) {
-                            OutlinedButton(onClick = { onOpenUrl(a.googlePhotosUrl!!.trim()) }, modifier = Modifier.fillMaxWidth()) {
+                            ArcadeOutlinedButton(onClick = { onOpenUrl(a.googlePhotosUrl!!.trim()) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Abrir álbum no Google Fotos")
                             }
                         }
@@ -251,7 +251,7 @@ private fun ArticleLinkList(items: List<ArticleSummary>, onOpenArticle: (Long) -
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().clickable { onOpenArticle(item.id) }.padding(vertical = 8.dp),
             ) {
-                WikiImage(item.imagePath, item.category.icon(), Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
+                WikiImage(item.imagePath, item.category.icon(), Modifier.size(48.dp).clip(CutCornerShape(4.dp)))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)

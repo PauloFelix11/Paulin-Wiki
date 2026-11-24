@@ -2,18 +2,26 @@ package com.paulinwiki.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-/** Paleta da PaulinWiki: verde, branco e preto. */
+/** Paleta arcade da PaulinWiki: verde neon, branco e preto (o app é sempre escuro). */
 object WikiColors {
-    /** Verde do tema claro: contraste AA sobre branco e sobre os fundos esverdeados claros. */
-    val green = Color(0xFF157A34)
+    /** Fundo, topo e barra inferior: preto de tela de fliperama desligada. */
+    val black = Color(0xFF07090A)
+    val surface = Color(0xFF101412)
+    val surfaceHigh = Color(0xFF161B18)
+    val surfaceHighest = Color(0xFF1D2420)
 
-    /** Verde do tema escuro e de tudo que fica sobre preto (logo, ícone): AA sobre os fundos escuros. */
-    val greenBright = Color(0xFF2BB352)
-    val greenLight = Color(0xFFE3F3E7)
-    val greenDark = Color(0xFF0F5C26)
-    val black = Color(0xFF111111)
-    val surfaceDark = Color(0xFF1B1B1B)
-    val white = Color(0xFFFFFFFF)
-    val gray = Color(0xFF5F6368)
-    val divider = Color(0xFFDADCE0)
+    /** Verde neon: links, destaques, botão principal, placar. */
+    val neon = Color(0xFF39FF7A)
+
+    /** Verde médio: bordas e trilhas (não é cor de texto pequeno). */
+    val greenMid = Color(0xFF1E9E4A)
+
+    /** Verde bem escuro: fundos de destaque e as linhas de varredura. */
+    val greenDeep = Color(0xFF0B3D1E)
+    val white = Color(0xFFF2F5F3)
+
+    /** Texto secundário. */
+    val textDim = Color(0xFFA9BDB0)
+    val divider = Color(0xFF24332A)
+    val error = Color(0xFFFF6B86)
 }

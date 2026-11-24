@@ -192,7 +192,7 @@ class SettingsViewModelTest {
 
     @Test fun settings_ai_section() {
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     SettingsContent(
                         state = SettingsState(tmdbKeySet = false, message = null, pendingImport = null, busy = false, anthropicKeySet = false, aiModel = com.paulinwiki.ai.AiModel.HAIKU_5_5),
@@ -211,7 +211,7 @@ class SettingsViewModelTest {
 
     @Test fun settings_screen() {
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     SettingsContent(
                         state = SettingsState(tmdbKeySet = false, message = null, pendingImport = null, busy = false),

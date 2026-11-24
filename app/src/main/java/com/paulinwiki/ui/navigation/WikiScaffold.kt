@@ -1,5 +1,6 @@
 package com.paulinwiki.ui.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -8,6 +9,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +34,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -39,21 +45,24 @@ import androidx.navigation.toRoute
 import com.paulinwiki.domain.Category
 import com.paulinwiki.ui.components.HomeIcon
 import com.paulinwiki.ui.components.icon
-import com.paulinwiki.ui.components.wikiHeaderColor
+import com.paulinwiki.ui.theme.NeonGlow
 import com.paulinwiki.ui.theme.WikiColors
+import com.paulinwiki.ui.theme.scanlines
 
 /** Abas da barra inferior: null = Início. */
 private val tabs: List<Category?> = listOf(null) + Category.entries
 
+/** Logo de fliperama: "PAULIN" branco e "WIKI" verde neon, com brilho de tubo. */
 @Composable
 fun WikiLogo() {
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = Color.White)) { append("Paulin") }
-            withStyle(SpanStyle(color = WikiColors.greenBright)) { append("Wiki") }
+            withStyle(SpanStyle(color = WikiColors.white)) { append("PAULIN") }
+            withStyle(SpanStyle(color = WikiColors.neon)) { append("WIKI") }
         },
-        style = MaterialTheme.typography.titleLarge,
+        style = MaterialTheme.typography.titleLarge.copy(shadow = NeonGlow, letterSpacing = 2.sp),
         fontWeight = FontWeight.Black,
+        modifier = Modifier.semantics { contentDescription = "PaulinWiki" },
     )
 }
 
@@ -82,13 +91,13 @@ fun WikiScaffold(navController: NavHostController) {
         // Telas cheias (edição, busca) têm o próprio Scaffold e cuidam das barras do sistema.
         contentWindowInsets = if (fullScreen) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            if (!fullScreen) {
+            if (!fullScreen) Column(Modifier.scanlines()) {
                 TopAppBar(
                     title = { WikiLogo() },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = wikiHeaderColor(),
-                        titleContentColor = Color.White,
-                        actionIconContentColor = Color.White,
+                        containerColor = Color.Transparent,
+                        titleContentColor = WikiColors.white,
+                        actionIconContentColor = WikiColors.white,
                     ),
                     actions = {
                         IconButton(onClick = { navController.navigate(SearchRoute) }) {
@@ -105,11 +114,13 @@ fun WikiScaffold(navController: NavHostController) {
                         }
                     },
                 )
+                HorizontalDivider(thickness = 1.dp, color = WikiColors.neon)
             }
         },
         bottomBar = {
-            if (!fullScreen) {
-                NavigationBar {
+            if (!fullScreen) Column {
+                HorizontalDivider(thickness = 1.dp, color = WikiColors.greenMid)
+                NavigationBar(containerColor = WikiColors.black) {
                     tabs.forEach { category ->
                         val key = category?.name ?: "HOME"
                         NavigationBarItem(
@@ -121,6 +132,8 @@ fun WikiScaffold(navController: NavHostController) {
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                 indicatorColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
                     }

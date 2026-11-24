@@ -25,7 +25,7 @@ class RatingInputTest {
 
     private fun show(initial: Int?) {
         value = initial
-        compose.setContent { PaulinWikiTheme(darkTheme = false) { RatingInput(value, onChange = { value = it }) } }
+        compose.setContent { PaulinWikiTheme { RatingInput(value, onChange = { value = it }) } }
     }
 
     @Test fun startsWithoutRating() {

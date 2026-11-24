@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,7 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -240,7 +240,7 @@ fun EditArticleScreen(
                 error = state.errors["title"],
             )
             if (onAiFill != null) {
-                OutlinedButton(onClick = onAiFill, modifier = Modifier.fillMaxWidth()) { Text("✨ Preencher com IA") }
+                ArcadeOutlinedButton(onClick = onAiFill, modifier = Modifier.fillMaxWidth()) { Text("✨ Preencher com IA") }
             }
 
             Text(
@@ -259,14 +259,14 @@ fun EditArticleScreen(
                 WikiImage(
                     a.imagePath,
                     category.icon(),
-                    Modifier.width(96.dp).aspectRatio(imageAspectFor(category)).clip(RoundedCornerShape(8.dp)),
+                    Modifier.width(96.dp).aspectRatio(imageAspectFor(category)).clip(CutCornerShape(8.dp)),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = { profilePicker.launch(imageOnly) }) {
+                    ArcadeOutlinedButton(onClick = { profilePicker.launch(imageOnly) }) {
                         Text(if (category == Category.PESSOA) "Escolher foto de perfil" else if (category == Category.MIDIA) "Escolher da galeria" else "Escolher foto")
                     }
                     if (category == Category.MIDIA) {
-                        OutlinedButton(onClick = { onSearchCover?.invoke() }, enabled = onSearchCover != null) {
+                        ArcadeOutlinedButton(onClick = { onSearchCover?.invoke() }, enabled = onSearchCover != null) {
                             Icon(Icons.Filled.Search, null)
                             Spacer(Modifier.width(6.dp))
                             Text("Buscar capa e dados")
@@ -294,7 +294,7 @@ fun EditArticleScreen(
                 Category.LUGAR -> {
                     SectionTitle("Informações")
                     Text("Localizado em", style = MaterialTheme.typography.titleMedium)
-                    OutlinedButton(onClick = { pickPlace = true }, modifier = Modifier.fillMaxWidth()) {
+                    ArcadeOutlinedButton(onClick = { pickPlace = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(places.firstOrNull { it.id == a.parentId }?.title ?: "Nenhum")
                     }
                     Field("Endereço", a.address, { v -> update { it.copy(address = v) } }, hint = "Usado no botão “Abrir no Maps”")
@@ -347,7 +347,7 @@ fun EditArticleScreen(
                             trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Remover ${p.title}", Modifier.size(16.dp)) },
                         )
                     }
-                    OutlinedButton(onClick = { pickPeople = true }) {
+                    ArcadeOutlinedButton(onClick = { pickPeople = true }) {
                         Icon(Icons.Filled.Add, null)
                         Spacer(Modifier.width(4.dp))
                         Text("Escolher pessoas")
@@ -360,7 +360,7 @@ fun EditArticleScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.draft.gallery.forEachIndexed { i, path ->
                         Box {
-                            WikiImage(path, Icons.Filled.Face, Modifier.size(96.dp).clip(RoundedCornerShape(6.dp)))
+                            WikiImage(path, Icons.Filled.Face, Modifier.size(96.dp).clip(CutCornerShape(6.dp)))
                             IconButton(
                                 onClick = { vm.removeGallery(i) },
                                 modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape),
@@ -368,7 +368,7 @@ fun EditArticleScreen(
                         }
                     }
                 }
-                OutlinedButton(onClick = { galleryPicker.launch(imageOnly) }) {
+                ArcadeOutlinedButton(onClick = { galleryPicker.launch(imageOnly) }) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(4.dp))
                     Text("Adicionar fotos")

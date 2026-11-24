@@ -64,7 +64,7 @@ class SearchViewModelTest {
         var query by mutableStateOf("zzz")
         var results by mutableStateOf<Map<Category, List<ArticleSummary>>>(emptyMap())
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface { SearchContent(query = query, results = results, onOpen = { opened = it }) }
             }
         }

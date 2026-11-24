@@ -46,7 +46,7 @@ class FullAppScreenshotTest {
     @Test fun walkThroughMainScreens() {
         installSyncImageLoader(app)
         runBlocking { SampleData.seed(app.container.repository, app.filesDir) }
-        compose.setContent { PaulinWikiTheme(darkTheme = false) { WikiScaffold(rememberNavController()) } }
+        compose.setContent { PaulinWikiTheme { WikiScaffold(rememberNavController()) } }
 
         waitForText("ARTIGO DO DIA")
         compose.capture("app_1_home")

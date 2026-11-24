@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,21 +19,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.paulinwiki.ui.theme.NeonGlow
 import com.paulinwiki.ui.theme.WikiColors
+import com.paulinwiki.ui.theme.scanlines
 
 data class InfoRow(val label: String, val value: String, val onClick: (() -> Unit)? = null)
 
+/** Preto dos cabeçalhos (topo, infobox), sempre o mesmo no tema arcade. */
 @Composable
-internal fun wikiHeaderColor(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) WikiColors.surfaceDark else WikiColors.black
+internal fun wikiHeaderColor(): Color = WikiColors.black
 
-/** A "caixa de informações" das wikis Fandom: cabeçalho preto, imagem, faixa verde e linhas. */
+/** A "caixa de informações" das wikis Fandom, em moldura de fliperama: cabeçalho com scanlines, imagem, faixa neon e linhas. */
 @Composable
 fun Infobox(
     title: String,
@@ -47,15 +48,16 @@ fun Infobox(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(6.dp),
+        shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().background(wikiHeaderColor()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Box(Modifier.fillMaxWidth().scanlines().padding(horizontal = 12.dp, vertical = 12.dp)) {
                 Text(
                     title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
+                    color = WikiColors.white,
+                    style = MaterialTheme.typography.titleLarge.copy(shadow = NeonGlow),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -82,13 +84,13 @@ fun Infobox(
                     )
                 }
                 visible.forEachIndexed { i, row ->
-                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             row.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(0.4f).padding(end = 8.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(0.4f).padding(end = 8.dp, top = 2.dp),
                         )
                         val clickable = row.onClick
                         Text(

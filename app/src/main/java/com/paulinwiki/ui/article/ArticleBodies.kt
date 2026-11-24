@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -113,7 +113,7 @@ fun MoreInfoLinks(a: Article, sub: Subcategory?, onOpenUrl: (String) -> Unit) {
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             InfoLinks.forMedia(sub, a.title, a.tmdbId).forEach { link ->
-                OutlinedButton(onClick = { onOpenUrl(link.url) }) { Text(link.site) }
+                ArcadeOutlinedButton(onClick = { onOpenUrl(link.url) }) { Text(link.site) }
             }
         }
     }

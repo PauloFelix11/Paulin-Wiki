@@ -31,7 +31,7 @@ class ArticleDeleteTest {
         }
         var deletedWhenBack: Boolean? = null
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 ArticleRouteScreen(
                     id = id,
                     onBack = {
@@ -53,7 +53,7 @@ class ArticleDeleteTest {
 
     @Test fun missingArticle_showsNotFound() {
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 ArticleRouteScreen(id = 987_654, onBack = {}, onEdit = {}, onOpenArticle = {}, onOpenCategory = { _, _ -> })
             }
         }

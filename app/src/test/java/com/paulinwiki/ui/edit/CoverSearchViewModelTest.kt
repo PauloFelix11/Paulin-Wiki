@@ -220,7 +220,7 @@ class CoverSearchViewModelTest {
             CoverResult("https://c", "City of God", "2002", null, null, "Wikipédia"),
         )
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     CoverSearchContent(
                         query = "Interestelar", onQueryChange = {}, onSearch = {},

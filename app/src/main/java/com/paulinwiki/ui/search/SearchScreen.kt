@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -118,7 +118,7 @@ fun SearchContent(query: String, results: Map<Category, List<ArticleSummary>>, o
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(a.id) }.padding(vertical = 8.dp),
                 ) {
-                    WikiImage(a.imagePath, a.category.icon(), Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)))
+                    WikiImage(a.imagePath, a.category.icon(), Modifier.size(48.dp).clip(CutCornerShape(6.dp)))
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(a.title, style = MaterialTheme.typography.titleMedium)

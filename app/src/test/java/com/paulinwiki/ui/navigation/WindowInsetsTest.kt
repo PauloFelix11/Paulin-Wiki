@@ -33,7 +33,7 @@ class WindowInsetsTest {
     @Test fun searchTopBar_appliesStatusBarOnce_andIsDarkBehindIt() {
         val statusBarPx = 72
         compose.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(compose.activity.window, false) }
-        compose.setContent { PaulinWikiTheme(darkTheme = false) { WikiScaffold(rememberNavController()) } }
+        compose.setContent { PaulinWikiTheme { WikiScaffold(rememberNavController()) } }
         compose.runOnUiThread {
             val insets = WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, statusBarPx, 0, 0))

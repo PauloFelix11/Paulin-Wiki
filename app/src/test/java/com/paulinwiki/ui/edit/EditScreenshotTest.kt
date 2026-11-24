@@ -41,7 +41,7 @@ class EditScreenshotTest {
         val vm = EditArticleViewModel(repo, images, pick(ids), null, null)
         runBlocking { vm.state.first { it.loaded } }
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) { Surface { EditArticleScreen(vm, onCancel = {}, onSaved = {}, onSearchCover = null) } }
+            PaulinWikiTheme { Surface { EditArticleScreen(vm, onCancel = {}, onSaved = {}, onSearchCover = null) } }
         }
         // Lugares e pessoas chegam do banco de forma assíncrona: espera antes de capturar.
         waitFor?.let { text -> compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }

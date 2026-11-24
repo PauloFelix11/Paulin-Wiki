@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
+import com.paulinwiki.ui.theme.ArcadeButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,7 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -187,7 +187,7 @@ fun CoverSearchContent(
                                     contentScale = ContentScale.Crop,
                                     loading = { Box(Modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) { CircularProgressIndicator() } },
                                     error = { Box(Modifier.aspectRatio(2f / 3f), contentAlignment = Alignment.Center) { Icon(Category.MIDIA.icon(), null) } },
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(CutCornerShape(6.dp)),
                                 )
                                 Text(r.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
@@ -203,15 +203,15 @@ fun CoverSearchContent(
         }
         if (onAiSearch != null && state != CoverUiState.AiLoading) {
             if (state is CoverUiState.Error) {
-                Button(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
+                ArcadeButton(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
             } else {
-                OutlinedButton(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
+                ArcadeOutlinedButton(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
             }
         }
         if (tmdbHint) {
             Text(CoverSearchViewModel.TMDB_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
-        OutlinedButton(onClick = onImageSearch, modifier = Modifier.fillMaxWidth()) { Text("Buscar no Google Imagens") }
-        OutlinedButton(onClick = onGallery, modifier = Modifier.fillMaxWidth()) { Text("Escolher da galeria") }
+        ArcadeOutlinedButton(onClick = onImageSearch, modifier = Modifier.fillMaxWidth()) { Text("Buscar no Google Imagens") }
+        ArcadeOutlinedButton(onClick = onGallery, modifier = Modifier.fillMaxWidth()) { Text("Escolher da galeria") }
     }
 }

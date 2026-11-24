@@ -54,8 +54,8 @@ Data: 2026-11-24 · Status: **aprovado** (direção "a", arcade anos 80, escolhi
 - **Componentes:**
   - **Topo:** "PAULIN" em branco e "WIKI" em verde neon, em Orbitron Black com brilho, e uma
     linha neon embaixo.
-  - **Barra inferior:** preta. O item ativo fica em verde neon, com indicador chanfrado.
-  - **Seções:** título em Orbitron maiúsculo com "▸" na frente e linha neon.
+  - **Barra inferior:** preta, com linha verde em cima. O item ativo fica em verde neon.
+  - **Seções:** título em Orbitron com "▸" neon na frente (decorativo, fora da leitura de tela) e linha neon.
   - **Nota:**
     - Na página, um placar "SCORE" com a nota grande ("8,7") e uma barra de energia de
       10 blocos.
@@ -66,8 +66,8 @@ Data: 2026-11-24 · Status: **aprovado** (direção "a", arcade anos 80, escolhi
     - Os rótulos ficam em Orbitron pequeno.
   - **Botões:** texto em Orbitron e cantos chanfrados. O botão principal é verde neon; o
     contornado tem borda verde.
-- **Textos:** nenhum texto muda (a acessibilidade e os testes dependem deles). O caixa alta é
-  só visual, aplicado na hora de desenhar os títulos de seção.
+- **Textos:** nenhum texto muda (a acessibilidade e os testes dependem deles). O placar mostra
+  "8,7" grande e "/ 10" pequeno, mas o leitor de tela continua lendo "8,7 / 10".
 
 ## 4. Fora do escopo
 

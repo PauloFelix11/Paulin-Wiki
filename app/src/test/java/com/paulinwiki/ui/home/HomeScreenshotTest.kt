@@ -53,7 +53,7 @@ class HomeScreenshotTest {
         val state = stateWithData()
         var opened: Pair<Category, Subcategory?>? = null
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 HomeScreen(state, onOpenArticle = {}, onOpenCategory = { c, s -> opened = c to s }, onCreate = {})
             }
         }
@@ -72,7 +72,7 @@ class HomeScreenshotTest {
     @Test fun home_empty() {
         var created = false
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 HomeScreen(
                     HomeState(loaded = true, total = 0, counts = Category.entries.associateWith { 0 }, articleOfTheDay = null, recent = emptyList(), now = 0),
                     onOpenArticle = {}, onOpenCategory = { _, _ -> }, onCreate = { created = true },

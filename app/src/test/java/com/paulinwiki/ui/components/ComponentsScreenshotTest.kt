@@ -45,7 +45,7 @@ class ComponentsScreenshotTest {
     @Test fun infoboxPerson() {
         val photo = SampleData.image(app.filesDir, "ana", "AS", 0xFF19873A.toInt(), 0xFF111111.toInt())
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     Infobox(
                         title = "Ana Souza",
@@ -72,7 +72,7 @@ class ComponentsScreenshotTest {
     @Test fun sectionAndToc() {
         var clicked = -1
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         TableOfContents(listOf("Descrição", "Sentimentos", "Curiosidades"), onClick = { clicked = it })
@@ -94,7 +94,7 @@ class ComponentsScreenshotTest {
         val media = ArticleSummary(1, Category.MIDIA, "Cidade de Deus", cover, listOf(Subcategory.FILME), 87, "", 0)
         val person = ArticleSummary(2, Category.PESSOA, "Pessoa sem foto", null, listOf(Subcategory.IFTM, Subcategory.UFU), null, "", 0)
         compose.setContent {
-            PaulinWikiTheme(darkTheme = false) {
+            PaulinWikiTheme {
                 Surface {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ArticleCard(media, onClick = {}, modifier = Modifier.width(170.dp))
@@ -109,7 +109,7 @@ class ComponentsScreenshotTest {
     }
 
     @Test fun ratingBar() {
-        compose.setContent { PaulinWikiTheme(darkTheme = false) { Surface { RatingBar(87, Modifier.padding(16.dp)) } } }
+        compose.setContent { PaulinWikiTheme { Surface { RatingBar(87, Modifier.padding(16.dp)) } } }
         compose.onNodeWithText("8,7 / 10").assertExists()
     }
 }

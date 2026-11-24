@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PaulinWiki" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+    <!-- Sempre escuro (tema arcade): a janela abre preta, sem piscar branco. -->
+    <style name="Theme.PaulinWiki" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/arcade_black</item>
     </style>
 </resources>

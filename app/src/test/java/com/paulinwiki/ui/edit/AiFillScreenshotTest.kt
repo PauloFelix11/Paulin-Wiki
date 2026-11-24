@@ -3,6 +3,7 @@ package com.paulinwiki.ui.edit
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.paulinwiki.ai.AiFields
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
@@ -21,12 +22,12 @@ import org.robolectric.annotation.GraphicsMode
 class AiFillScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show(state: AiFillState, category: Category = Category.PESSOA) = compose.setContent {
-        PaulinWikiTheme(darkTheme = false) {
+    private fun show(state: AiFillState, category: Category = Category.PESSOA, onCancel: () -> Unit = {}) = compose.setContent {
+        PaulinWikiTheme {
             Surface {
                 AiFillContent(
                     state = state, category = category,
-                    onNotes = {}, onRun = {}, onToggle = {}, onReplaceFilled = {}, onApply = {}, onBack = {},
+                    onNotes = {}, onRun = {}, onToggle = {}, onReplaceFilled = {}, onApply = {}, onBack = {}, onCancel = onCancel,
                 )
             }
         }
@@ -55,5 +56,14 @@ class AiFillScreenshotTest {
         compose.onNodeWithText("Aplicar").assertExists()
         compose.onNodeWithText("Custo desta chamada: US$ 0,0003").assertExists()
         compose.capture("ai_fill_preview")
+    }
+
+    @Test fun ai_fill_loading_hasCancel() {
+        var cancelled = false
+        show(AiFillState.Loading, onCancel = { cancelled = true })
+        compose.onNodeWithText(AI_CANCEL_COST_NOTE).assertExists()
+        compose.capture("ai_fill_loading")
+        compose.onNodeWithText("Cancelar").performClick()
+        org.junit.Assert.assertTrue(cancelled)
     }
 }

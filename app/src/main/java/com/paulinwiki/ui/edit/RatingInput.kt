@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.paulinwiki.ui.theme.ArcadeOutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -34,7 +34,7 @@ fun RatingInput(tenths: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Mod
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sem nota", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = { onChange(50) }) { Text("Dar nota") }
+                ArcadeOutlinedButton(onClick = { onChange(50) }) { Text("Dar nota") }
             }
             return@Column
         }
