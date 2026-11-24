@@ -13,6 +13,7 @@ import androidx.navigation.toRoute
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.list.CategoryListRouteScreen
+import com.paulinwiki.ui.article.ArticleRouteScreen
 import com.paulinwiki.ui.home.HomeRouteScreen
 
 @Composable
@@ -34,7 +35,15 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 onCreate = { c, sub -> navController.navigate(EditRoute(category = c.name, sub = sub?.name)) },
             )
         }
-        composable<ArticleRoute> { Placeholder("Artigo") }
+        composable<ArticleRoute> { entry ->
+            ArticleRouteScreen(
+                id = entry.toRoute<ArticleRoute>().id,
+                onBack = { navController.popBackStack() },
+                onEdit = { navController.navigate(EditRoute(id = it)) },
+                onOpenArticle = { navController.navigate(ArticleRoute(it)) },
+                onOpenCategory = { c, sub -> navController.navigate(CategoryRoute(c.name, sub?.name)) },
+            )
+        }
         composable<EditRoute> { Placeholder("Edição") }
         composable<SearchRoute> { Placeholder("Busca") }
         composable<SettingsRoute> { Placeholder("Configurações") }

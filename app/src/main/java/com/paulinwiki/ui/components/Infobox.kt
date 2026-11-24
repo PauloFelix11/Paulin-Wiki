@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -59,12 +60,15 @@ fun Infobox(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            WikiImage(
-                path = image,
-                placeholderIcon = placeholderIcon,
-                contentDescription = title,
-                modifier = Modifier.fillMaxWidth().aspectRatio(imageAspect),
-            )
+            // Imagens verticais (pôsteres, capas de livro) ficam um pouco mais estreitas, centralizadas.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WikiImage(
+                    path = image,
+                    placeholderIcon = placeholderIcon,
+                    contentDescription = title,
+                    modifier = Modifier.fillMaxWidth(if (imageAspect < 1f) 0.72f else 1f).aspectRatio(imageAspect),
+                )
+            }
             val visible = rows.filter { it.value.isNotBlank() }
             if (visible.isNotEmpty()) {
                 Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(horizontal = 12.dp, vertical = 6.dp)) {

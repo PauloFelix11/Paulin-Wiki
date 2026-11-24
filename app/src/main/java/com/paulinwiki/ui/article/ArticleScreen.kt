@@ -1,0 +1,256 @@
+package com.paulinwiki.ui.article
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.paulinwiki.domain.ArticleSummary
+import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.InfoLinks
+import com.paulinwiki.domain.Subcategory
+import com.paulinwiki.ui.appContainer
+import com.paulinwiki.ui.breadcrumb
+import com.paulinwiki.ui.components.BodyText
+import com.paulinwiki.ui.components.BulletList
+import com.paulinwiki.ui.components.CategoryFooter
+import com.paulinwiki.ui.components.ImageViewer
+import com.paulinwiki.ui.components.Infobox
+import com.paulinwiki.ui.components.PhotoGrid
+import com.paulinwiki.ui.components.RatingBar
+import com.paulinwiki.ui.components.TableOfContents
+import com.paulinwiki.ui.components.WikiImage
+import com.paulinwiki.ui.components.WikiSection
+import com.paulinwiki.ui.components.icon
+import com.paulinwiki.ui.isHttpUrl
+import com.paulinwiki.ui.openExternal
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+
+@Composable
+fun ArticleRouteScreen(
+    id: Long,
+    onBack: () -> Unit,
+    onEdit: (Long) -> Unit,
+    onOpenArticle: (Long) -> Unit,
+    onOpenCategory: (Category, Subcategory?) -> Unit,
+) {
+    val container = appContainer()
+    val vm = viewModel(key = "article-$id") { ArticleViewModel(container.repository, id) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val s = state
+    if (s == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    } else {
+        ArticleScreen(
+            state = s,
+            today = vm.today(),
+            onBack = onBack,
+            onEdit = { onEdit(id) },
+            onDelete = { scope.launch { onBack(); vm.delete() } },
+            onOpenArticle = onOpenArticle,
+            onOpenCategory = onOpenCategory,
+            onOpenUrl = { openExternal(context, it) },
+        )
+    }
+}
+
+@Composable
+fun ArticleScreen(
+    state: ArticleState,
+    today: LocalDate,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onOpenArticle: (Long) -> Unit,
+    onOpenCategory: (Category, Subcategory?) -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val a = state.full.article
+    val subs = state.full.subcategoryList
+    val sub = subs.firstOrNull()
+    val gallery = state.full.orderedGallery.map { it.path }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val summary = ArticleSummary(a.id, a.category, a.title, a.imagePath, subs, a.ratingTenths, "", a.updatedAt)
+    val firstSectionIndex = 3
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().testTag("article_list"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
+                    Text(
+                        summary.breadcrumb(),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).clickable { onOpenCategory(a.category, null) },
+                    )
+                    IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Editar") }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Apagar página") }, onClick = { menuOpen = false; confirmDelete = true })
+                        }
+                    }
+                }
+                Text(a.title, style = MaterialTheme.typography.headlineLarge)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            }
+        }
+
+        item {
+            Infobox(
+                title = a.title,
+                image = a.imagePath,
+                placeholderIcon = a.category.icon(),
+                rows = infoRowsFor(state, today, onOpenArticle),
+                sectionTitle = if (a.category == Category.PESSOA) "Informações básicas" else "Informações",
+                imageAspect = when {
+                    a.category != Category.MIDIA -> 1f
+                    sub == Subcategory.ALBUM -> 1f
+                    else -> 2f / 3f
+                },
+            ) {
+                if (a.category == Category.MIDIA && a.ratingTenths != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Minha nota", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        RatingBar(a.ratingTenths)
+                    }
+                }
+                if (a.category == Category.LUGAR && a.address.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = { onOpenUrl(InfoLinks.maps(a.address)) },
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    ) {
+                        Icon(Icons.Filled.LocationOn, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Abrir no Maps")
+                    }
+                }
+            }
+        }
+
+        item {
+            if (state.sections.isNotEmpty()) {
+                TableOfContents(state.sections, onClick = { i -> scope.launch { listState.animateScrollToItem(firstSectionIndex + i) } })
+            }
+        }
+
+        itemsIndexed(state.sections) { _, title ->
+            WikiSection(title) {
+                when (title) {
+                    Sections.DESCRICAO, Sections.DESCRICAO_GERAL, Sections.SINOPSE -> BodyText(a.description)
+                    Sections.SENTIMENTOS -> BodyText(a.feelings)
+                    Sections.CURIOSIDADES -> BulletList(a.trivia)
+                    Sections.GALERIA -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (gallery.isNotEmpty()) PhotoGrid(gallery, onClick = { viewerIndex = it })
+                        if (isHttpUrl(a.googlePhotosUrl)) {
+                            OutlinedButton(onClick = { onOpenUrl(a.googlePhotosUrl!!.trim()) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Abrir álbum no Google Fotos")
+                            }
+                        }
+                    }
+                    Sections.APARICOES -> ArticleLinkList(state.appearances, onOpenArticle)
+                    Sections.LUGARES_AQUI -> ArticleLinkList(state.childPlaces, onOpenArticle)
+                    Sections.EXPERIENCIA -> MediaExperience(a, sub, state.linkedPeople, onOpenArticle)
+                    Sections.SAIBA_MAIS -> MoreInfoLinks(a, sub, onOpenUrl)
+                }
+            }
+        }
+
+        item {
+            CategoryFooter(
+                listOf(a.category.label to { onOpenCategory(a.category, null) }) +
+                    subs.map { s -> s.label to { onOpenCategory(a.category, s) } },
+            )
+        }
+    }
+
+    viewerIndex?.let { start -> ImageViewer(gallery, start) { viewerIndex = null } }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Apagar página?") },
+            text = { Text("“${a.title}” e as fotos dela serão apagadas. Isso não pode ser desfeito.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Apagar") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+private fun ArticleLinkList(items: List<ArticleSummary>, onOpenArticle: (Long) -> Unit) {
+    Column {
+        items.forEachIndexed { i, item ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().clickable { onOpenArticle(item.id) }.padding(vertical = 8.dp),
+            ) {
+                WikiImage(item.imagePath, item.category.icon(), Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(item.breadcrumb(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
