@@ -37,6 +37,8 @@ class WikipediaSourceTest {
         assertEquals("2002", results[2].year)
         assertEquals("Fernando Meirelles", results[2].creator)
         assertTrue(results.all { it.source == "Wikipédia" })
+        assertEquals("pt:Interstellar", first.sourceId)
+        assertEquals("en:City of God (2002 film)", results[2].sourceId)
     }
 
     @Test fun portugueseFailureStillReturnsEnglishResults() = runTest {

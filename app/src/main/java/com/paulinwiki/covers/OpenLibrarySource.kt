@@ -5,7 +5,7 @@ class OpenLibrarySource : SingleRequestSource() {
     override val name = "Open Library"
 
     override fun request(query: String) = CoverRequest(
-        "https://openlibrary.org/search.json?q=${enc(query)}&fields=title,author_name,first_publish_year,cover_i&limit=12",
+        "https://openlibrary.org/search.json?q=${enc(query)}&fields=key,title,author_name,first_publish_year,cover_i&limit=12",
     )
 
     override fun parse(body: String): List<CoverResult> =
@@ -18,6 +18,7 @@ class OpenLibrarySource : SingleRequestSource() {
                 originalTitle = null,
                 creator = doc["author_name"].array().mapNotNull { it.str() }.joinToString(", ").ifBlank { null },
                 source = name,
+                sourceId = doc["key"].str(),
             )
         }
 }

@@ -18,6 +18,8 @@ data class CoverResult(
     val creator: String?,
     val source: String,
     val tmdbId: Long? = null,
+    /** Identificador do item na fonte, para buscar os detalhes depois (ver DetailsFetcher). */
+    val sourceId: String? = null,
 )
 
 data class CoverRequest(val url: String, val headers: Map<String, String> = emptyMap())

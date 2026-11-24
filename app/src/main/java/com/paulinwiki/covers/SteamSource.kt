@@ -17,6 +17,7 @@ class SteamSource : SingleRequestSource() {
                 originalTitle = null,
                 creator = null,
                 source = name,
+                sourceId = id.toString(),
             )
         }
 }

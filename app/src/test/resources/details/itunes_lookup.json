@@ -1,0 +1,10 @@
+
+
+
+{
+ "resultCount":1,
+ "results": [
+{"wrapperType":"collection", "collectionType":"Album", "artistId":10453, "collectionId":1473446573, "amgArtistId":3369, "artistName":"Milton Nascimento & Lô Borges", "collectionName":"Clube da Esquina", "collectionCensoredName":"Clube da Esquina", "artistViewUrl":"https://music.apple.com/br/artist/milton-nascimento/10453?uo=4", "collectionViewUrl":"https://music.apple.com/br/album/clube-da-esquina/1473446573?uo=4", "artworkUrl60":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/16/fe/be/16febeb7-b081-c66c-a26b-1f7cd097bd45/19UMGIM66061.rgb.jpg/60x60bb.jpg", "artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/16/fe/be/16febeb7-b081-c66c-a26b-1f7cd097bd45/19UMGIM66061.rgb.jpg/100x100bb.jpg", "collectionPrice":14.90, "collectionExplicitness":"notExplicit", "trackCount":21, "copyright":"℗ 1972 EMI Records Brasil Ltda", "country":"BRA", "currency":"BRL", "releaseDate":"1972-03-01T08:00:00Z", "primaryGenreName":"MPB"}]
+}
+
+

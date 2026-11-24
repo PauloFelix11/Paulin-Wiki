@@ -17,6 +17,7 @@ class TvMazeSource : SingleRequestSource() {
                 originalTitle = null,
                 creator = null,
                 source = name,
+                sourceId = show["id"].str(),
             )
         }
 }

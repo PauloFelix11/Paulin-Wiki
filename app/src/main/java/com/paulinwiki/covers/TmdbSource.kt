@@ -4,16 +4,17 @@ enum class TmdbKind(val path: String) { MOVIE("movie"), TV("tv") }
 
 /** TMDB em pt-BR. Aceita a "API Key" (curta) ou o "Read Access Token" (longo). */
 class TmdbSource(private val kind: TmdbKind, private val key: String) : SingleRequestSource() {
+    companion object {
+        /** Chave curta = "API Key" (parâmetro); longa = "Read Access Token" (cabeçalho Bearer). */
+        fun authorize(url: String, key: String): CoverRequest =
+            if (key.length > 40) CoverRequest(url, mapOf("Authorization" to "Bearer $key"))
+            else CoverRequest("$url&api_key=${enc(key)}")
+    }
+
     override val name = "TMDB"
 
-    override fun request(query: String): CoverRequest {
-        val base = "https://api.themoviedb.org/3/search/${kind.path}?query=${enc(query)}&language=pt-BR&include_adult=false"
-        return if (key.length > 40) {
-            CoverRequest(base, mapOf("Authorization" to "Bearer $key"))
-        } else {
-            CoverRequest("$base&api_key=${enc(key)}")
-        }
-    }
+    override fun request(query: String): CoverRequest =
+        authorize("https://api.themoviedb.org/3/search/${kind.path}?query=${enc(query)}&language=pt-BR&include_adult=false", key)
 
     override fun parse(body: String): List<CoverResult> =
         parseJson(body)["results"].array().mapNotNull { r ->
@@ -27,6 +28,7 @@ class TmdbSource(private val kind: TmdbKind, private val key: String) : SingleRe
                 creator = null,
                 source = name,
                 tmdbId = r["id"].long(),
+                sourceId = r["id"].long()?.let { "${kind.path}:$it" },
             )
         }
 }

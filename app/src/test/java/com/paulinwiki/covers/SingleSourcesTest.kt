@@ -111,7 +111,7 @@ class OpenLibrarySourceTest {
     @Test fun url() {
         val url = OpenLibrarySource().request("Dom Casmurro").url
         assertTrue(url.startsWith("https://openlibrary.org/search.json?q=Dom+Casmurro"))
-        assertTrue("fields=title,author_name,first_publish_year,cover_i&limit=12" in url)
+        assertTrue("fields=key,title,author_name,first_publish_year,cover_i&limit=12" in url)
     }
 
     @Test fun parsesCoversAndDropsDocsWithoutCover() {

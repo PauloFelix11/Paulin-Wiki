@@ -17,6 +17,7 @@ class ItunesSource : SingleRequestSource() {
                 originalTitle = null,
                 creator = r["artistName"].str(),
                 source = name,
+                sourceId = r["collectionId"].str(),
             )
         }
 }

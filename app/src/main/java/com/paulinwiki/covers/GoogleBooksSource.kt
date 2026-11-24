@@ -19,6 +19,7 @@ class GoogleBooksSource : SingleRequestSource() {
                 originalTitle = null,
                 creator = info["authors"].array().mapNotNull { it.str() }.joinToString(", ").ifBlank { null },
                 source = name,
+                sourceId = item["id"].str(),
             )
         }
 }

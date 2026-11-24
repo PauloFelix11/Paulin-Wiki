@@ -31,3 +31,6 @@ class ScriptedFetcher(private val script: Map<String, MutableList<Any>>) : HttpF
         }
     }
 }
+
+fun detailsFixture(name: String): String =
+    requireNotNull(object {}.javaClass.getResource("/details/$name")) { "fixture $name" }.readText()

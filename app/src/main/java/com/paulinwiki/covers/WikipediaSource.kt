@@ -43,10 +43,10 @@ class WikipediaSource(private val kind: WikiKind) : CoverSource {
         EnPage(title, p["original"]["source"].str(), p["description"].str(), p["index"].str()?.toIntOrNull() ?: i)
     }.sortedBy { it.index }
 
-    private fun EnPage.toResult(displayTitle: String): CoverResult? {
+    private fun EnPage.toResult(displayTitle: String, sourceId: String): CoverResult? {
         val img = image ?: return null
         val (year, creator) = yearAndCreator(description)
-        return CoverResult(img, cleanTitle(displayTitle), year, null, creator, name)
+        return CoverResult(img, cleanTitle(displayTitle), year, null, creator, name, sourceId = sourceId)
     }
 
     override suspend fun search(query: String, fetcher: HttpFetcher): List<CoverResult> = coroutineScope {
@@ -61,11 +61,11 @@ class WikipediaSource(private val kind: WikiKind) : CoverSource {
                     }
                 if (matches.isEmpty()) return@runCatching emptyList()
                 val byTitle = parseEn(fetcher.get(enTitles(matches.map { it.second }))).associateBy { it.title }
-                matches.mapNotNull { (pt, en) -> byTitle[en]?.toResult(pt) }
+                matches.mapNotNull { (pt, en) -> byTitle[en]?.toResult(pt, "pt:$pt") }
             }
         }
         val enMatches = async {
-            runCatching { parseEn(fetcher.get(enSearch(query))).mapNotNull { it.toResult(it.title) } }
+            runCatching { parseEn(fetcher.get(enSearch(query))).mapNotNull { it.toResult(it.title, "en:${it.title}") } }
         }
         val a = ptMatches.await()
         val b = enMatches.await()
