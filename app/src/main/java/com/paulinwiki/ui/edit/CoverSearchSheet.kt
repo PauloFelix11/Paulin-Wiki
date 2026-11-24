@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,8 +70,10 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
             hasTmdbKey = { container.settings.tmdbKey.first() != null },
             isOnline = container::isOnline,
             details = container.details::details,
+            aiCovers = container.claude,
         )
     }
+    val anthropicKey by container.settings.anthropicKey.collectAsStateWithLifecycle(initialValue = null)
     val state by vm.state.collectAsStateWithLifecycle()
     val tmdbHint by vm.tmdbHint.collectAsStateWithLifecycle()
     val edit = editVm.ui
@@ -112,6 +115,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
                 tmdbHint = tmdbHint,
                 useCover = useCover,
                 onUseCover = { useCover = it },
+                onAiSearch = if (anthropicKey != null && sub != null) ({ vm.queryWithAi(sub, query) }) else null,
             )
             if (downloading) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -130,6 +134,7 @@ fun CoverSearchContent(
     tmdbHint: Boolean = false,
     useCover: Boolean = true,
     onUseCover: (Boolean) -> Unit = {},
+    onAiSearch: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Buscar capa e dados", style = MaterialTheme.typography.titleLarge)
@@ -191,6 +196,13 @@ fun CoverSearchContent(
                         }
                     }
                 }
+            }
+        }
+        if (onAiSearch != null) {
+            if (state is CoverUiState.Error) {
+                Button(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
+            } else {
+                OutlinedButton(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
             }
         }
         if (tmdbHint) {

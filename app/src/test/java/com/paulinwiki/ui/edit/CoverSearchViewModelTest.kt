@@ -53,10 +53,11 @@ class CoverSearchViewModelTest {
         error: (String) -> Throwable = { IOException("falha simulada") },
         online: Boolean = true,
         details: suspend (CoverResult) -> com.paulinwiki.covers.MediaDetails? = { null },
+        ai: com.paulinwiki.ai.AiCoverFinder? = null,
     ) = CoverSearchViewModel(
         CoverSearch(FakeFetcher(rules, error), retryDelay = {}) { key },
         download, images(),
-        hasTmdbKey = { key != null }, isOnline = { online }, details = details,
+        hasTmdbKey = { key != null }, isOnline = { online }, details = details, aiCovers = ai,
     )
 
     private suspend fun CoverSearchViewModel.settled() = state.first { it !is CoverUiState.Loading && it !is CoverUiState.Idle }
@@ -159,6 +160,30 @@ class CoverSearchViewModelTest {
         assertNull(chosen.imagePath)
         assertEquals("Ação", chosen.details!!.genre)
         assertFalse(chosen.detailsFailed)
+    }
+
+    @Test fun queryWithAi_showsAiResults() = runTest {
+        val covers = listOf(
+            CoverResult("https://a/1.jpg", "Interstellar", "2014", null, null, "IA"),
+            CoverResult("https://a/2.jpg", "Interestelar", null, null, null, "IA"),
+        )
+        val v = vm(wiki, ai = { _, _ -> com.paulinwiki.ai.AiCoverResult(covers, 0.001) })
+        v.queryWithAi(Subcategory.FILME, "Interestelar")
+        val s = v.settled() as CoverUiState.Results
+        assertEquals(2, s.items.size)
+        assertTrue(s.items.all { it.source == "IA" })
+    }
+
+    @Test fun queryWithAi_errorMessage() = runTest {
+        val v = vm(wiki, ai = { _, _ -> throw com.paulinwiki.ai.AiError.RateLimited() })
+        v.queryWithAi(Subcategory.FILME, "x")
+        assertEquals(CoverUiState.Error("Limite de uso da sua conta Anthropic. Confira seus créditos"), v.settled())
+    }
+
+    @Test fun queryWithAi_withoutFinder_isNoop() = runTest {
+        val v = vm(wiki)
+        v.queryWithAi(Subcategory.FILME, "x")
+        assertEquals(CoverUiState.Idle, v.state.value)
     }
 
     @Test fun cover_sheet_results() {

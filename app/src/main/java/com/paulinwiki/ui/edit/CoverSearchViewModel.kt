@@ -2,6 +2,8 @@ package com.paulinwiki.ui.edit
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paulinwiki.ai.AiCoverFinder
+import com.paulinwiki.ai.AiError
 import com.paulinwiki.covers.CoverResult
 import com.paulinwiki.covers.CoverSearch
 import com.paulinwiki.covers.MediaDetails
@@ -31,6 +33,7 @@ class CoverSearchViewModel(
     private val hasTmdbKey: suspend () -> Boolean = { false },
     private val isOnline: () -> Boolean = { true },
     private val details: suspend (CoverResult) -> MediaDetails? = { null },
+    private val aiCovers: AiCoverFinder? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<CoverUiState>(CoverUiState.Idle)
     val state: StateFlow<CoverUiState> = _state.asStateFlow()
@@ -59,6 +62,21 @@ class CoverSearchViewModel(
                 }
             } else {
                 CoverUiState.Results(result.results, result.failures)
+            }
+        }
+    }
+
+    /** Busca capas com o Claude (busca na web nos servidores da Anthropic). Sem assistente, não faz nada. */
+    fun queryWithAi(sub: Subcategory, text: String) {
+        val finder = aiCovers ?: return
+        if (text.isBlank()) return
+        job?.cancel()
+        _state.value = CoverUiState.Loading
+        job = viewModelScope.launch {
+            _state.value = try {
+                CoverUiState.Results(finder.findCovers(sub, text.trim()).covers, emptyList())
+            } catch (e: AiError) {
+                CoverUiState.Error(e.message ?: "Erro na busca com IA")
             }
         }
     }
