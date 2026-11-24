@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -14,6 +16,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -76,6 +79,8 @@ fun WikiScaffold(navController: NavHostController) {
     var menuOpen by remember { mutableStateOf(false) }
 
     Scaffold(
+        // Telas cheias (edição, busca) têm o próprio Scaffold e cuidam das barras do sistema.
+        contentWindowInsets = if (fullScreen) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (!fullScreen) {
                 TopAppBar(
@@ -123,6 +128,6 @@ fun WikiScaffold(navController: NavHostController) {
             }
         },
     ) { padding ->
-        WikiNavHost(navController, Modifier.padding(padding))
+        WikiNavHost(navController, Modifier.padding(padding).consumeWindowInsets(padding))
     }
 }
