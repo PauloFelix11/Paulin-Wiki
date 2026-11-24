@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.paulinwiki.ai.AiSettings
+import com.paulinwiki.ai.ClaudeAssistant
 import com.paulinwiki.covers.CoverSearch
 import com.paulinwiki.covers.DetailsFetcher
 import com.paulinwiki.covers.OkHttpFetcher
@@ -39,6 +41,9 @@ class AppContainer(val context: Context) {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+    val claude: ClaudeAssistant by lazy {
+        ClaudeAssistant(settings = { AiSettings(settings.anthropicKey.first(), settings.aiModel.first()) })
     }
     val backup: BackupManager by lazy { BackupManager(database, context.filesDir, context.cacheDir) }
 }

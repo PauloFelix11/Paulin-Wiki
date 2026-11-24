@@ -35,6 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.paulinwiki.BuildConfig
+import com.paulinwiki.ai.AiModel
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
 import com.paulinwiki.ui.appContainer
 import com.paulinwiki.ui.openExternal
 import java.time.Instant
@@ -76,6 +81,8 @@ fun SettingsRouteScreen() {
             onConfirmImport = vm::confirmImport,
             onCancelImport = vm::cancelImport,
             onOpenUrl = { openExternal(context, it) },
+            onSaveAnthropicKey = vm::saveAnthropicKey,
+            onSelectModel = vm::setAiModel,
         )
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -99,8 +106,11 @@ fun SettingsContent(
     onConfirmImport: () -> Unit,
     onCancelImport: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onSaveAnthropicKey: (String) -> Unit = {},
+    onSelectModel: (AiModel) -> Unit = {},
 ) {
     var key by remember { mutableStateOf("") }
+    var anthropicKey by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -126,6 +136,45 @@ fun SettingsContent(
         Button(onClick = { onSaveKey(key); key = "" }, enabled = key.isNotBlank()) { Text("Salvar chave") }
         if (state.tmdbKeySet) TextButton(onClick = { onSaveKey("") }) { Text("Remover chave") }
         TextButton(onClick = { onOpenUrl("https://www.themoviedb.org/settings/api") }) { Text("Como conseguir uma chave") }
+
+        Heading("Assistente de IA (Claude)")
+        Text(
+            if (state.anthropicKeySet) "Chave da Anthropic configurada ✓ O botão “✨ Preencher com IA” está disponível na edição."
+            else "Com uma chave da API da Anthropic, o botão “✨ Preencher com IA” ajuda a preencher as páginas.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = anthropicKey,
+            onValueChange = { anthropicKey = it },
+            label = { Text("Chave da API da Anthropic") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(onClick = { onSaveAnthropicKey(anthropicKey); anthropicKey = "" }, enabled = anthropicKey.isNotBlank()) { Text("Salvar chave da Anthropic") }
+        if (state.anthropicKeySet) TextButton(onClick = { onSaveAnthropicKey("") }) { Text("Remover chave da Anthropic") }
+        TextButton(onClick = { onOpenUrl("https://platform.claude.com/settings/keys") }) { Text("Como conseguir uma chave da Anthropic") }
+        Text("Modelo", style = MaterialTheme.typography.titleMedium)
+        AiModel.entries.forEach { m ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().selectable(selected = state.aiModel == m, onClick = { onSelectModel(m) }, role = Role.RadioButton),
+            ) {
+                RadioButton(selected = state.aiModel == m, onClick = null)
+                Text(m.label, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        Text(
+            "Cada preenchimento custa cerca de US$ 0,04 a US$ 0,15 com o Opus 5.5 e menos de US$ 0,01 com o Haiku 5.5. " +
+                "A API é paga à parte da assinatura do Claude (créditos no Console).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "Ao usar a IA, o texto da página e suas anotações são enviados à Anthropic.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         Heading("Backup")
         Text(

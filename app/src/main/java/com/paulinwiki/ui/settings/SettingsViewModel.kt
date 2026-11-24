@@ -3,6 +3,7 @@ package com.paulinwiki.ui.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paulinwiki.ai.AiModel
 import com.paulinwiki.data.backup.BackupException
 import com.paulinwiki.data.backup.BackupInfo
 import com.paulinwiki.data.backup.BackupManager
@@ -25,6 +26,8 @@ data class SettingsState(
     val message: String?,
     val pendingImport: BackupInfo?,
     val busy: Boolean,
+    val anthropicKeySet: Boolean = false,
+    val aiModel: AiModel = AiModel.DEFAULT,
 )
 
 class SettingsViewModel(
@@ -40,9 +43,22 @@ class SettingsViewModel(
 
     private val local = MutableStateFlow(Local())
 
-    val state: StateFlow<SettingsState> = combine(settings.tmdbKey, local) { key, l ->
-        SettingsState(tmdbKeySet = key != null, message = l.message, pendingImport = l.pendingImport, busy = l.busy)
+    val state: StateFlow<SettingsState> = combine(settings.tmdbKey, settings.anthropicKey, settings.aiModel, local) { tmdb, anthropic, model, l ->
+        SettingsState(
+            tmdbKeySet = tmdb != null, message = l.message, pendingImport = l.pendingImport, busy = l.busy,
+            anthropicKeySet = anthropic != null, aiModel = model,
+        )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsState(false, null, null, busy = true))
+
+    fun saveAnthropicKey(key: String) = run {
+        settings.setAnthropicKey(key)
+        if (key.isBlank()) "Chave da Anthropic removida" else "Chave da Anthropic salva"
+    }
+
+    fun setAiModel(model: AiModel) = run {
+        settings.setAiModel(model)
+        null
+    }
 
     fun suggestedFileName(): String = backupFileName(today())
 

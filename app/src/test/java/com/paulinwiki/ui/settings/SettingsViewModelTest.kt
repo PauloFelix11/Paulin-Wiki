@@ -32,6 +32,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsSelected
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -152,6 +155,53 @@ class SettingsViewModelTest {
         assertEquals(false, v.state.first { !it.busy }.tmdbKeySet)
         v.saveKey("abc")
         assertEquals(true, v.state.first { it.tmdbKeySet }.tmdbKeySet)
+    }
+
+    @Test fun saveAnthropicKey_message_andFlag() = runTest {
+        val v = vm()
+        v.saveAnthropicKey("sk-ant-test")
+        assertEquals("Chave da Anthropic salva", v.state.first { it.message != null }.message)
+        assertTrue(v.state.first { it.anthropicKeySet }.anthropicKeySet)
+    }
+
+    @Test fun selectModel_updatesState() = runTest {
+        val v = vm()
+        assertEquals(com.paulinwiki.ai.AiModel.HAIKU_5_5, v.state.first { !it.busy }.aiModel)
+        v.setAiModel(com.paulinwiki.ai.AiModel.OPUS_5_5)
+        assertEquals(com.paulinwiki.ai.AiModel.OPUS_5_5, v.state.first { it.aiModel == com.paulinwiki.ai.AiModel.OPUS_5_5 }.aiModel)
+    }
+
+    @Test fun backup_doesNotContainKeys() = runTest {
+        SampleData.seed(repo, filesDir)
+        settings.setAnthropicKey("sk-ant-SEGREDO")
+        settings.setTmdbKey("tmdb-SEGREDO")
+        val v = vm()
+        v.export(uri("b.zip"))
+        v.state.first { it.message == "Backup salvo" }
+        val json = java.util.zip.ZipInputStream(File(tmp.root, "b.zip").inputStream()).use { z ->
+            generateSequence { z.nextEntry }.first { it.name == "data.json" }
+            z.readBytes().decodeToString()
+        }
+        assertFalse("SEGREDO" in json)
+    }
+
+    @Test fun settings_ai_section() {
+        compose.setContent {
+            PaulinWikiTheme(darkTheme = false) {
+                Surface {
+                    SettingsContent(
+                        state = SettingsState(tmdbKeySet = false, message = null, pendingImport = null, busy = false, anthropicKeySet = false, aiModel = com.paulinwiki.ai.AiModel.HAIKU_5_5),
+                        version = "1.1.0",
+                        onSaveKey = {}, onExport = {}, onImport = {}, onConfirmImport = {}, onCancelImport = {}, onOpenUrl = {},
+                        onSaveAnthropicKey = {}, onSelectModel = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Assistente de IA (Claude)").performScrollTo().assertExists()
+        compose.onNodeWithText("Claude Haiku 5.5 (mais barato)").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Como conseguir uma chave da Anthropic").performScrollTo().assertExists()
+        compose.capture("settings_ai")
     }
 
     @Test fun settings_screen() {
