@@ -5,8 +5,11 @@ import android.content.Context
 import com.paulinwiki.covers.CoverSearch
 import com.paulinwiki.covers.OkHttpFetcher
 import com.paulinwiki.data.WikiRepository
+import com.paulinwiki.data.backup.BackupManager
 import com.paulinwiki.data.db.WikiDatabase
 import com.paulinwiki.data.images.ImageStore
+import com.paulinwiki.data.settings.SettingsStore
+import kotlinx.coroutines.flow.first
 
 /** Dependências do app, criadas à mão (sem framework de injeção). */
 class AppContainer(val context: Context) {
@@ -14,7 +17,9 @@ class AppContainer(val context: Context) {
     val images: ImageStore by lazy { ImageStore(context.filesDir, context.contentResolver) }
     val repository: WikiRepository by lazy { WikiRepository(database, images) }
     val http: OkHttpFetcher by lazy { OkHttpFetcher() }
-    val coverSearch: CoverSearch by lazy { CoverSearch(http) { null } }
+    val settings: SettingsStore by lazy { SettingsStore(context) }
+    val coverSearch: CoverSearch by lazy { CoverSearch(http) { settings.tmdbKey.first() } }
+    val backup: BackupManager by lazy { BackupManager(database, context.filesDir, context.cacheDir) }
 }
 
 class PaulinWikiApp : Application() {
