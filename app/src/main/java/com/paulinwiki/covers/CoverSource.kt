@@ -43,7 +43,7 @@ abstract class SingleRequestSource : CoverSource {
 
 internal val json = Json { ignoreUnknownKeys = true }
 
-internal fun enc(text: String): String = URLEncoder.encode(text.trim(), Charsets.UTF_8)
+internal fun enc(text: String): String = URLEncoder.encode(text.trim(), "UTF-8")
 
 internal fun parseJson(body: String): JsonElement = json.parseToJsonElement(body)
 

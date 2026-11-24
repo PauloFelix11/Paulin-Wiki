@@ -6,7 +6,7 @@ data class InfoLink(val site: String, val url: String)
 
 /** Links para sites de informação, busca de imagens e mapas. */
 object InfoLinks {
-    private fun enc(text: String): String = URLEncoder.encode(text.trim(), Charsets.UTF_8)
+    private fun enc(text: String): String = URLEncoder.encode(text.trim(), "UTF-8")
 
     private fun wikipedia(q: String) = InfoLink("Wikipédia", "https://pt.wikipedia.org/w/index.php?search=$q")
 

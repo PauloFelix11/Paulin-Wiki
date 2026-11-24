@@ -117,7 +117,7 @@ class DetailsFetcher(
             "TVmaze" -> DetailsParsers.tvmaze(fetcher.get(CoverRequest("https://api.tvmaze.com/shows/$id")))
             "Wikipédia" -> {
                 if (!id.startsWith("pt:")) return null
-                val title = URLEncoder.encode(id.removePrefix("pt:").replace(' ', '_'), Charsets.UTF_8)
+                val title = URLEncoder.encode(id.removePrefix("pt:").replace(' ', '_'), "UTF-8")
                 DetailsParsers.wikipediaSummary(fetcher.get(CoverRequest("https://pt.wikipedia.org/api/rest_v1/page/summary/$title")))
             }
             else -> null
