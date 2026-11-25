@@ -293,4 +293,21 @@ class EditArticleViewModelTest {
         g.applyChoice(film.copy(source = "Steam"), null, MediaDetails(platform = "Windows, Mac"))
         assertEquals("Windows, Mac", g.state.value.draft.article.platform)
     }
+
+    @Test fun applyChoice_fillsTheArticleName() = runTest {
+        val v = vm(c = Category.MIDIA, sub = Subcategory.FILME)
+        v.loaded()
+        v.update { it.copy(title = "cidade de deus") }
+        v.applyChoice(film, null, null)
+        assertEquals("Cidade de Deus", v.state.value.draft.article.title)
+    }
+
+    @Test fun applyChoice_blankName_isFilled_andBlankResultKeepsName() = runTest {
+        val v = vm(c = Category.MIDIA, sub = Subcategory.FILME)
+        v.loaded()
+        v.applyChoice(film, null, null)
+        assertEquals("Cidade de Deus", v.state.value.draft.article.title)
+        v.applyChoice(film.copy(title = "  "), null, null)
+        assertEquals("Cidade de Deus", v.state.value.draft.article.title)
+    }
 }

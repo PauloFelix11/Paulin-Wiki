@@ -235,6 +235,8 @@ class EditArticleViewModel(
                 current.ifBlank { candidates.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty() }
             d.copy(
                 article = a.copy(
+                    // O nome do artigo vem do item escolhido (em português quando a fonte tem).
+                    title = result.title.trim().ifEmpty { a.title },
                     imagePath = imagePath ?: a.imagePath,
                     originalTitle = fill(a.originalTitle, details?.originalTitle, result.originalTitle),
                     year = fill(a.year, details?.year, result.year),

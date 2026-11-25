@@ -47,4 +47,12 @@ class SettingsStoreTest {
         store.setAnthropicKey("")
         assertNull(store.anthropicKey.first())
     }
+
+    @Test fun articleOfTheDay_isSavedAndLoaded() = runTest {
+        val store = SettingsStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "a.preferences_pb") })
+        assertEquals(null, store.load())
+        val pick = com.paulinwiki.domain.DailyPick(java.time.LocalDate.of(2026, 11, 25), 42)
+        store.save(pick)
+        assertEquals(pick, store.load())
+    }
 }

@@ -4,15 +4,20 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.paulinwiki.ai.AiModel
+import com.paulinwiki.domain.DailyPick
+import com.paulinwiki.domain.DailyPickStore
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-class SettingsStore(private val store: DataStore<Preferences>) {
+class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore {
     constructor(context: Context) : this(context.settingsDataStore)
 
     val tmdbKey: Flow<String?> = store.data.map { it[TMDB_KEY]?.takeIf(String::isNotBlank) }
@@ -37,7 +42,23 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         }
     }
 
+    override suspend fun load(): DailyPick? {
+        val prefs = store.data.first()
+        val date = prefs[AOTD_DATE]?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        val id = prefs[AOTD_ID] ?: return null
+        return DailyPick(date, id)
+    }
+
+    override suspend fun save(pick: DailyPick) {
+        store.edit {
+            it[AOTD_DATE] = pick.date.toString()
+            it[AOTD_ID] = pick.articleId
+        }
+    }
+
     private companion object {
+        val AOTD_DATE = stringPreferencesKey("article_of_the_day_date")
+        val AOTD_ID = longPreferencesKey("article_of_the_day_id")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")
         val ANTHROPIC_KEY = stringPreferencesKey("anthropic_key")
         val AI_MODEL = stringPreferencesKey("ai_model")

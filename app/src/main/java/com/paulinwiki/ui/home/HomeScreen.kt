@@ -57,7 +57,7 @@ fun HomeRouteScreen(
     onCreate: () -> Unit,
 ) {
     val container = appContainer()
-    val vm = viewModel { HomeViewModel(container.repository) }
+    val vm = viewModel { HomeViewModel(container.repository, container.settings) }
     val state by vm.state.collectAsStateWithLifecycle()
     HomeScreen(state, onOpenArticle, onOpenCategory, onCreate)
 }

@@ -6,6 +6,11 @@ import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.domain.ArticleOfTheDay
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.DailyPick
+import com.paulinwiki.domain.DailyPickStore
+import com.paulinwiki.domain.MemoryDailyPickStore
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -26,8 +31,20 @@ data class HomeState(
 
 class HomeViewModel(
     repo: WikiRepository,
+    private val dailyPick: DailyPickStore = MemoryDailyPickStore(),
     private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
+    private val pickLock = Mutex()
+
+    /** Artigo do dia: o guardado de hoje; se não houver (ou foi apagado), sorteia e guarda. */
+    private suspend fun articleOfTheDay(all: List<ArticleSummary>): ArticleSummary? = pickLock.withLock {
+        val date = today()
+        val saved = dailyPick.load()
+        ArticleOfTheDay.resolve(all, date, saved)?.also { chosen ->
+            if (saved != DailyPick(date, chosen.id)) dailyPick.save(DailyPick(date, chosen.id))
+        }
+    }
+
     val state: StateFlow<HomeState> = combine(
         repo.observeAll(),
         repo.observeCounts(),
@@ -37,7 +54,7 @@ class HomeViewModel(
             loaded = true,
             total = all.size,
             counts = counts,
-            articleOfTheDay = ArticleOfTheDay.pick(all, today()),
+            articleOfTheDay = articleOfTheDay(all),
             recent = recent,
             now = System.currentTimeMillis(),
         )

@@ -5,6 +5,7 @@ import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.data.db.WikiDatabase
 import com.paulinwiki.domain.ArticleOfTheDay
 import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.MemoryDailyPickStore
 import com.paulinwiki.testing.MainDispatcherRule
 import com.paulinwiki.testing.SampleData
 import com.paulinwiki.testing.inMemoryDb
@@ -35,7 +36,7 @@ class HomeViewModelTest {
 
     @Test fun state_reflectsCountsAndRecent() = runTest {
         SampleData.seed(repo, filesDir)
-        val vm = HomeViewModel(repo) { today }
+        val vm = HomeViewModel(repo, MemoryDailyPickStore()) { today }
         val s = vm.state.first { it.total > 0 }
         assertEquals(8, s.total)
         assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 3, Category.MIDIA to 3), s.counts)
@@ -44,16 +45,29 @@ class HomeViewModelTest {
 
     @Test fun articleOfTheDay_matchesDomainPick() = runTest {
         SampleData.seed(repo, filesDir)
-        val vm = HomeViewModel(repo) { today }
+        val vm = HomeViewModel(repo, MemoryDailyPickStore()) { today }
         val s = vm.state.first { it.total > 0 }
         assertEquals(ArticleOfTheDay.pick(repo.observeAll().first(), today), s.articleOfTheDay)
     }
 
     @Test fun emptyWiki_hasNullArticleOfTheDay() = runTest {
-        val vm = HomeViewModel(repo) { today }
+        val vm = HomeViewModel(repo, MemoryDailyPickStore()) { today }
         val s = vm.state.first { it.loaded }
         assertEquals(0, s.total)
         assertNull(s.articleOfTheDay)
+    }
+
+    @Test fun articleOfTheDay_doesNotChangeWhenANewArticleIsCreated() = runTest {
+        SampleData.seed(repo, filesDir)
+        val store = MemoryDailyPickStore()
+        val vm = HomeViewModel(repo, store) { today }
+        val before = vm.state.first { it.total == 8 }.articleOfTheDay!!
+        repeat(10) { i ->
+            repo.save(com.paulinwiki.data.ArticleDraft(com.paulinwiki.data.db.Article(category = Category.LUGAR, title = "Novo $i"), setOf(com.paulinwiki.domain.Subcategory.LOCAL), emptyList(), emptyList()))
+        }
+        assertEquals(before.id, vm.state.first { it.total == 18 }.articleOfTheDay!!.id)
+        // Abrir o app de novo no mesmo dia (novo ViewModel) mantém o artigo.
+        assertEquals(before.id, HomeViewModel(repo, store) { today }.state.first { it.total == 18 }.articleOfTheDay!!.id)
     }
 }
 
