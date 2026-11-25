@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class CategoryCount(val category: Category, val count: Int)
 
+data class IdTitle(val id: Long, val title: String)
+
 @Dao
 interface ArticleDao {
     @Transaction @Query("SELECT * FROM articles WHERE id = :id")
@@ -77,6 +79,12 @@ interface ArticleDao {
     suspend fun clearGallery(id: Long)
 
     @Insert suspend fun insertGallery(items: List<GalleryImage>)
+
+    @Query("SELECT id, title FROM articles")
+    suspend fun idTitles(): List<IdTitle>
+
+    @Query("SELECT fromId FROM article_links WHERE toId = :id AND kind = :kind")
+    suspend fun linkSourceIds(id: Long, kind: LinkKind): List<Long>
 
     @Query("SELECT toId FROM article_links WHERE fromId = :id AND kind = :kind")
     suspend fun linkTargetIds(id: Long, kind: LinkKind): List<Long>

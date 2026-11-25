@@ -83,4 +83,31 @@ class CategoryListViewModelTest {
         vm.selectSub(null)
         assertEquals(listOf("Ana", "Bia"), vm.titles(2))
     }
+
+    private suspend fun game(title: String, genre: String, sub: Subcategory = Subcategory.JOGO) =
+        repo.save(ArticleDraft(Article(category = Category.MIDIA, title = title, genre = genre), setOf(sub), emptyList(), emptyList()))
+
+    @Test fun genres_listedOnlyForGamesAndAlbums_andFilter() = runTest {
+        game("Zelda", "Aventura, RPG")
+        game("Doom", "Tiro")
+        game("Abbey Road", "Rock", Subcategory.ALBUM)
+        game("Matrix", "Ação", Subcategory.FILME)
+        val vm = CategoryListViewModel(repo, Category.MIDIA, Subcategory.JOGO, initialGenre = null)
+        val s = vm.state.first { it.items.size == 2 }
+        assertEquals(listOf("Aventura", "RPG", "Tiro"), s.genres)
+        vm.selectGenre("rpg")
+        assertEquals(listOf("Zelda"), vm.state.first { it.genre == "rpg" && it.items.size == 1 }.items.map { it.title })
+        vm.selectSub(Subcategory.FILME)
+        val f = vm.state.first { it.sub == Subcategory.FILME && it.items.isNotEmpty() }
+        assertEquals(emptyList<String>(), f.genres)
+        assertEquals(null, f.genre)
+        assertEquals(listOf("Matrix"), f.items.map { it.title })
+    }
+
+    @Test fun initialGenre_fromRoute() = runTest {
+        game("Zelda", "RPG")
+        game("Doom", "Tiro")
+        val vm = CategoryListViewModel(repo, Category.MIDIA, Subcategory.JOGO, initialGenre = "Tiro")
+        assertEquals(listOf("Doom"), vm.titles(1))
+    }
 }

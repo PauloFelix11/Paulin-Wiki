@@ -37,7 +37,7 @@ fun WikiSection(title: String, modifier: Modifier = Modifier, content: @Composab
 /** Parágrafo comum de artigo. */
 @Composable
 fun BodyText(text: String, modifier: Modifier = Modifier) {
-    Text(text.trim(), style = MaterialTheme.typography.bodyLarge, modifier = modifier)
+    MentionText(text.trim(), modifier = modifier)
 }
 
 /** Curiosidades: cada linha não vazia vira um item. */
@@ -45,7 +45,7 @@ fun BodyText(text: String, modifier: Modifier = Modifier) {
 fun BulletList(text: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         text.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach {
-            Text("▪  $it", style = MaterialTheme.typography.bodyLarge, modifier = Modifier)
+            MentionText("▪  $it")
             Spacer(Modifier.height(4.dp))
         }
     }

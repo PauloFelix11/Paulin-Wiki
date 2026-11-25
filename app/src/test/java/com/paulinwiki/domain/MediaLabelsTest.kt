@@ -25,7 +25,6 @@ class MediaLabelsTest {
 
     @Test fun momentLabel() {
         assertEquals("Trecho favorito", MediaLabels.moment(LIVRO))
-        assertEquals("Trecho favorito", MediaLabels.moment(ALBUM))
         assertEquals("Momento favorito", MediaLabels.moment(JOGO))
         assertEquals("Momento favorito", MediaLabels.moment(SERIE))
     }

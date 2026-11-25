@@ -51,7 +51,7 @@ class EditScreenshotTest {
     @Test fun edit_person() {
         show({ it.ana }, "edit_person")
         compose.onNodeWithText("Editar página").assertExists()
-        compose.onNodeWithText("Uma curiosidade por linha").assertExists()
+        compose.onNodeWithText("Uma curiosidade por linha", substring = true).assertExists()
         compose.onNodeWithText("Adicionar fotos").assertExists()
     }
 

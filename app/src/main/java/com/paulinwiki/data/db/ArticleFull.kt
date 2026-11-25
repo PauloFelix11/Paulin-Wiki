@@ -1,5 +1,8 @@
 package com.paulinwiki.data.db
 
+import com.paulinwiki.domain.Genres
+import com.paulinwiki.domain.Mentions
+
 import androidx.room.Embedded
 import androidx.room.Relation
 import com.paulinwiki.domain.ArticleSummary
@@ -32,6 +35,7 @@ fun ArticleFull.toSummary(): ArticleSummary = ArticleSummary(
     imagePath = article.imagePath,
     subcategories = subcategoryList,
     ratingTenths = article.ratingTenths,
-    excerpt = excerptOf(article.description),
+    excerpt = excerptOf(Mentions.plain(article.description)),
     updatedAt = article.updatedAt,
+    genres = Genres.split(article.genre),
 )

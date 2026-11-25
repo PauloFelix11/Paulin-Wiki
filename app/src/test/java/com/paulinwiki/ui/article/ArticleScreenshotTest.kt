@@ -3,6 +3,10 @@ package com.paulinwiki.ui.article
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.paulinwiki.testing.SampleData
@@ -32,6 +36,8 @@ class ArticleScreenshotTest {
     private val today = LocalDate.of(2026, 11, 24)
     private val urls = mutableListOf<String>()
     private val opened = mutableListOf<Long>()
+    private val genres = mutableListOf<String>()
+    private lateinit var ids: SampleData.Ids
 
     @Before fun setUp() = installSyncImageLoader(app)
 
@@ -39,7 +45,7 @@ class ArticleScreenshotTest {
         val state = runBlocking {
             val db = inMemoryDb()
             val repo = testRepository(db, app.filesDir)
-            val ids = SampleData.seed(repo, app.filesDir)
+            ids = SampleData.seed(repo, app.filesDir)
             articleStateFlow(repo, pick(ids)).first { it != null }!!.also { db.close() }
         }
         compose.setContent {
@@ -47,6 +53,7 @@ class ArticleScreenshotTest {
                 ArticleScreen(
                     state = state, today = today, onBack = {}, onEdit = {}, onDelete = {},
                     onOpenArticle = { opened += it }, onOpenCategory = { _, _ -> }, onOpenUrl = { urls += it },
+                    onOpenGenre = { _, g -> genres += g },
                 )
             } }
         }
@@ -96,7 +103,28 @@ class ArticleScreenshotTest {
         render({ it.album })
         compose.onNodeWithText("Artista").assertExists()
         compose.onNodeWithText("Faixas favoritas").assertExists()
-        compose.onNodeWithText("Trecho favorito").assertExists()
+        compose.onNodeWithText("Trecho favorito").assertDoesNotExist()
+        compose.onNodeWithText("Momento favorito").assertDoesNotExist()
+        compose.onNodeWithText("Sinopse").assertDoesNotExist()
         compose.capture("article_album")
+    }
+
+    @Test fun mention_showsTitleAsLink_andOpensArticle() {
+        render({ it.livro })
+        compose.onNodeWithText("Li por indicação de Ana Souza no IFTM.").assertExists().performFirstLinkClick()
+        assertEquals(listOf(ids.ana), opened)
+    }
+
+    @Test fun mentionedArticle_hasMentionedInSection() {
+        render({ it.ana })
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Mencionado em"))
+        compose.onNodeWithText("Dom Casmurro").assertExists()
+    }
+
+    @Test fun albumGenres_areCategories() {
+        render({ it.album })
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("MPB"))
+        compose.onNodeWithText("MPB").performClick()
+        assertEquals(listOf("MPB"), genres)
     }
 }

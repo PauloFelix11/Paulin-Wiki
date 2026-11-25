@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
+import com.paulinwiki.domain.folded
 import com.paulinwiki.ui.appContainer
 import com.paulinwiki.ui.components.ArticleCard
 
@@ -40,13 +41,14 @@ fun CategoryListRouteScreen(
     initialSub: Subcategory?,
     onOpen: (Long) -> Unit,
     onCreate: (Category, Subcategory?) -> Unit,
+    initialGenre: String? = null,
 ) {
     val container = appContainer()
-    val vm = viewModel(key = "list-${category.name}-${initialSub?.name}") {
-        CategoryListViewModel(container.repository, category, initialSub)
+    val vm = viewModel(key = "list-${category.name}-${initialSub?.name}-$initialGenre") {
+        CategoryListViewModel(container.repository, category, initialSub, initialGenre)
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    CategoryListScreen(state, vm::selectSub, vm::setSort, onOpen) { onCreate(category, state.sub) }
+    CategoryListScreen(state, vm::selectSub, vm::setSort, onOpen, onSelectGenre = vm::selectGenre) { onCreate(category, state.sub) }
 }
 
 @Composable
@@ -68,6 +70,7 @@ fun CategoryListScreen(
     onSelectSub: (Subcategory?) -> Unit,
     onSort: (SortOrder) -> Unit,
     onOpen: (Long) -> Unit,
+    onSelectGenre: (String?) -> Unit = {},
     onCreate: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -84,6 +87,19 @@ fun CategoryListScreen(
                 item { WikiFilterChip(state.sub == null, "Todos") { onSelectSub(null) } }
                 items(Subcategory.of(state.category)) { s ->
                     WikiFilterChip(state.sub == s, s.label) { onSelectSub(s) }
+                }
+            }
+            if (state.genres.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item { Text("Gênero:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { WikiFilterChip(state.genre == null, "Todos") { onSelectGenre(null) } }
+                    items(state.genres) { g ->
+                        WikiFilterChip(state.genre?.folded() == g.folded(), g) { onSelectGenre(g) }
+                    }
                 }
             }
             if (state.sortOptions.size > 1) {

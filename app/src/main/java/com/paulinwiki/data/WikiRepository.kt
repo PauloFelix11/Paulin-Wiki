@@ -11,8 +11,9 @@ import com.paulinwiki.data.images.ImageDeleter
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.LinkKind
+import com.paulinwiki.domain.Mentions
+import com.paulinwiki.domain.folded
 import com.paulinwiki.domain.Subcategory
-import java.text.Normalizer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -46,6 +47,12 @@ class WikiRepository(
 
     fun observeAppearances(personId: Long): Flow<List<ArticleSummary>> =
         dao.observeLinkSources(personId, LinkKind.LEMBRA_PESSOA).summaries()
+
+    /** Artigos citados com @ no texto deste. */
+    fun observeMentionTargets(id: Long): Flow<List<ArticleSummary>> = dao.observeLinkTargets(id, LinkKind.MENCIONA).summaries()
+
+    /** Artigos que citam este com @ ("Mencionado em"). */
+    fun observeMentionedIn(id: Long): Flow<List<ArticleSummary>> = dao.observeLinkSources(id, LinkKind.MENCIONA).summaries()
 
     fun observeChildPlaces(placeId: Long): Flow<List<ArticleSummary>> = dao.observeChildren(placeId).summaries()
 
@@ -101,10 +108,12 @@ class WikiRepository(
         val obsoleteFiles = mutableListOf<String>()
         val id = db.withTransaction {
             val a = draft.article
+            var renamedFrom: String? = null
             val id = if (a.id == 0L) {
                 dao.insert(a.copy(createdAt = now, updatedAt = now))
             } else {
                 val old = dao.getArticle(a.id)
+                if (old != null && old.title.trim() != a.title.trim()) renamedFrom = old.title
                 old?.imagePath?.let { if (it != a.imagePath) obsoleteFiles += it }
                 dao.update(a.copy(createdAt = old?.createdAt ?: now, updatedAt = now))
                 a.id
@@ -122,10 +131,36 @@ class WikiRepository(
                 draft.linkedPeople.distinct().filter { it != id }
                     .map { ArticleLink(id, it, LinkKind.LEMBRA_PESSOA) },
             )
+
+            renamedFrom?.let { old -> renameMentions(id, old, a.title) }
+            val byTitle = dao.idTitles().groupBy({ it.title.folded() }, { it.id })
+            val mentioned = mentionText(a).flatMap(Mentions::titles)
+                .mapNotNull { byTitle[it.folded()]?.firstOrNull() }
+                .filter { it != id }
+                .distinct()
+            dao.clearLinks(id, LinkKind.MENCIONA)
+            dao.insertLinks(mentioned.map { ArticleLink(id, it, LinkKind.MENCIONA) })
             id
         }
         obsoleteFiles.forEach(images::delete)
         return id
+    }
+
+    /** Quem menciona este artigo passa a mencionar o título novo. A data de edição deles não muda. */
+    private suspend fun renameMentions(id: Long, old: String, new: String) {
+        for (sourceId in dao.linkSourceIds(id, LinkKind.MENCIONA)) {
+            val src = dao.getArticle(sourceId) ?: continue
+            val fix = { t: String -> Mentions.rename(t, old, new) }
+            dao.update(
+                src.copy(
+                    description = fix(src.description),
+                    feelings = fix(src.feelings),
+                    trivia = fix(src.trivia),
+                    favorites = fix(src.favorites),
+                    favoriteMoment = fix(src.favoriteMoment),
+                ),
+            )
+        }
     }
 
     suspend fun delete(id: Long) {
@@ -136,10 +171,10 @@ class WikiRepository(
     }
 
     companion object {
-        fun normalize(text: String): String =
-            Normalizer.normalize(text, Normalizer.Form.NFD)
-                .replace(Regex("\\p{Mn}+"), "")
-                .lowercase()
-                .trim()
+        fun normalize(text: String): String = text.folded()
+
+        /** Campos em que dá para mencionar artigos com @. */
+        fun mentionText(a: com.paulinwiki.data.db.Article): List<String> =
+            listOf(a.description, a.feelings, a.trivia, a.favorites, a.favoriteMoment)
     }
 }

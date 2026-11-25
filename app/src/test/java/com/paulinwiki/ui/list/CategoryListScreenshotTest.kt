@@ -80,4 +80,20 @@ class CategoryListScreenshotTest {
         }
         compose.onNodeWithText("Nenhuma página aqui ainda").assertExists()
     }
+
+    @Test fun list_games_genreRow() {
+        installSyncImageLoader(app)
+        val base = state(Category.MIDIA, SortOrder.AZ)
+        val s = base.copy(sub = Subcategory.ALBUM, items = base.items.filter { Subcategory.ALBUM in it.subcategories }, genres = listOf("MPB", "Rock"), genre = "MPB")
+        var picked: String? = "nada"
+        compose.setContent {
+            PaulinWikiTheme {
+                CategoryListScreen(s, onSelectSub = {}, onSort = {}, onOpen = {}, onSelectGenre = { picked = it }, onCreate = {})
+            }
+        }
+        compose.onNodeWithText("Gênero:").assertExists()
+        compose.capture("list_album_genres")
+        compose.chip("Rock").performClick()
+        assertEquals("Rock", picked)
+    }
 }

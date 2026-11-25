@@ -6,6 +6,7 @@ import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.data.db.ArticleFull
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.MediaLabels
 import com.paulinwiki.ui.isHttpUrl
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +26,8 @@ data class ArticleState(
     val childPlaces: List<ArticleSummary>,
     val trail: List<ArticleSummary>,
     val sections: List<String>,
+    val mentionTargets: List<ArticleSummary> = emptyList(),
+    val mentionedIn: List<ArticleSummary> = emptyList(),
 )
 
 object Sections {
@@ -38,6 +41,7 @@ object Sections {
     const val LUGARES_AQUI = "Lugares aqui"
     const val EXPERIENCIA = "Minha experiência"
     const val SAIBA_MAIS = "Saiba mais"
+    const val MENCIONADO_EM = "Mencionado em"
 }
 
 /** Seções que aparecem na leitura, em ordem. Seções vazias ficam de fora. */
@@ -46,8 +50,11 @@ fun sectionsFor(
     linkedPeople: List<ArticleSummary>,
     appearances: List<ArticleSummary>,
     childPlaces: List<ArticleSummary>,
+    mentionedIn: List<ArticleSummary> = emptyList(),
 ): List<String> {
     val a = full.article
+    val sub = full.subcategoryList.firstOrNull()
+    val mentioned = listOfNotNull(Sections.MENCIONADO_EM.takeIf { mentionedIn.isNotEmpty() })
     val gallery = full.gallery.isNotEmpty() || isHttpUrl(a.googlePhotosUrl)
     val common = listOfNotNull(
         Sections.SENTIMENTOS.takeIf { a.feelings.isNotBlank() },
@@ -57,15 +64,18 @@ fun sectionsFor(
         Category.PESSOA -> listOfNotNull(Sections.DESCRICAO.takeIf { a.description.isNotBlank() }) + common + listOfNotNull(
             Sections.GALERIA.takeIf { gallery },
             Sections.APARICOES.takeIf { appearances.isNotEmpty() },
-        )
+        ) + mentioned
         Category.LUGAR -> listOfNotNull(Sections.DESCRICAO_GERAL.takeIf { a.description.isNotBlank() }) + common + listOfNotNull(
             Sections.GALERIA.takeIf { gallery },
             Sections.LUGARES_AQUI.takeIf { childPlaces.isNotEmpty() },
-        )
-        Category.MIDIA -> listOfNotNull(Sections.SINOPSE.takeIf { a.description.isNotBlank() }) + common + listOfNotNull(
-            Sections.EXPERIENCIA.takeIf { a.favorites.isNotBlank() || a.favoriteMoment.isNotBlank() || linkedPeople.isNotEmpty() },
-            Sections.SAIBA_MAIS,
-        )
+        ) + mentioned
+        Category.MIDIA -> listOfNotNull(
+            Sections.SINOPSE.takeIf { a.description.isNotBlank() && MediaLabels.hasSynopsis(sub) },
+        ) + common + listOfNotNull(
+            Sections.EXPERIENCIA.takeIf {
+                a.favorites.isNotBlank() || (a.favoriteMoment.isNotBlank() && MediaLabels.hasMoment(sub)) || linkedPeople.isNotEmpty()
+            },
+        ) + mentioned + Sections.SAIBA_MAIS
     }
 }
 
@@ -79,9 +89,16 @@ fun articleStateFlow(repo: WikiRepository, id: Long): Flow<ArticleState?> =
                 repo.observeLinkedPeople(id),
                 repo.observeAppearances(id),
                 repo.observeChildPlaces(id),
-            ) { linked, appearances, children ->
+                repo.observeMentionTargets(id),
+                repo.observeMentionedIn(id),
+            ) { linked, appearances, children, targets, mentionedIn ->
                 val trail = if (full.article.category == Category.LUGAR) repo.placeTrail(id) else emptyList()
-                ArticleState(full, linked, appearances, children, trail, sectionsFor(full, linked, appearances, children))
+                ArticleState(
+                    full, linked, appearances, children, trail,
+                    sectionsFor(full, linked, appearances, children, mentionedIn),
+                    mentionTargets = targets,
+                    mentionedIn = mentionedIn,
+                )
             }
         }
     }

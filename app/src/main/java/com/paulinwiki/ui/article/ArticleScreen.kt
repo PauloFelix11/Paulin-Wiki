@@ -58,6 +58,11 @@ import com.paulinwiki.ui.components.BulletList
 import com.paulinwiki.ui.components.CategoryFooter
 import com.paulinwiki.ui.components.ImageViewer
 import com.paulinwiki.ui.components.Infobox
+import com.paulinwiki.ui.components.LocalMentionLinks
+import com.paulinwiki.ui.components.MentionLinks
+import com.paulinwiki.domain.Genres
+import com.paulinwiki.domain.folded
+import androidx.compose.runtime.CompositionLocalProvider
 import com.paulinwiki.ui.components.PhotoGrid
 import com.paulinwiki.ui.components.RatingBar
 import com.paulinwiki.ui.components.TableOfContents
@@ -76,6 +81,7 @@ fun ArticleRouteScreen(
     onEdit: (Long) -> Unit,
     onOpenArticle: (Long) -> Unit,
     onOpenCategory: (Category, Subcategory?) -> Unit,
+    onOpenGenre: (Subcategory, String) -> Unit = { _, _ -> },
 ) {
     val container = appContainer()
     val vm = viewModel(key = "article-$id") { ArticleViewModel(container.repository, id) }
@@ -101,6 +107,7 @@ fun ArticleRouteScreen(
             onDelete = { scope.launch { vm.delete(); onBack() } },
             onOpenArticle = onOpenArticle,
             onOpenCategory = onOpenCategory,
+            onOpenGenre = onOpenGenre,
             onOpenUrl = { openExternal(context, it) },
         )
     }
@@ -116,6 +123,7 @@ fun ArticleScreen(
     onOpenArticle: (Long) -> Unit,
     onOpenCategory: (Category, Subcategory?) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenGenre: (Subcategory, String) -> Unit = { _, _ -> },
 ) {
     val a = state.full.article
     val subs = state.full.subcategoryList
@@ -128,8 +136,11 @@ fun ArticleScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val summary = ArticleSummary(a.id, a.category, a.title, a.imagePath, subs, a.ratingTenths, "", a.updatedAt)
     val firstSectionIndex = 3
+    val mentionLinks = remember(state.mentionTargets, onOpenArticle) {
+        MentionLinks(state.mentionTargets.associate { it.title.folded() to it.id }, onOpenArticle)
+    }
 
-    LazyColumn(
+    CompositionLocalProvider(LocalMentionLinks provides mentionLinks) { LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().testTag("article_list"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
@@ -217,17 +228,20 @@ fun ArticleScreen(
                     Sections.LUGARES_AQUI -> ArticleLinkList(state.childPlaces, onOpenArticle)
                     Sections.EXPERIENCIA -> MediaExperience(a, sub, state.linkedPeople, onOpenArticle)
                     Sections.SAIBA_MAIS -> MoreInfoLinks(a, sub, onOpenUrl)
+                    Sections.MENCIONADO_EM -> ArticleLinkList(state.mentionedIn, onOpenArticle)
                 }
             }
         }
 
         item {
+            val genreChips = if (Genres.appliesTo(sub)) Genres.split(a.genre).map { g -> g to { onOpenGenre(sub!!, g) } } else emptyList()
             CategoryFooter(
                 listOf(a.category.label to { onOpenCategory(a.category, null) }) +
-                    subs.map { s -> s.label to { onOpenCategory(a.category, s) } },
+                    subs.map { s -> s.label to { onOpenCategory(a.category, s) } } +
+                    genreChips,
             )
         }
-    }
+    } }
 
     viewerIndex?.let { start -> ImageViewer(gallery, start) { viewerIndex = null } }
 

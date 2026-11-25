@@ -67,6 +67,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Genres
 import com.paulinwiki.domain.MediaLabels
 import com.paulinwiki.domain.MediaStatus
 import com.paulinwiki.domain.Subcategory
@@ -149,10 +150,6 @@ private fun Field(
 }
 
 @Composable
-private fun LongField(label: String, value: String, onChange: (String) -> Unit, hint: String? = null) =
-    Field(label, value, onChange, hint = hint, singleLine = false, minLines = 3)
-
-@Composable
 private fun WikiChip(selected: Boolean, label: String, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
@@ -176,6 +173,8 @@ fun EditArticleScreen(
 ) {
     val state = vm.ui
     val people by vm.people.collectAsStateWithLifecycle()
+    val allArticles by vm.allArticles.collectAsStateWithLifecycle()
+    val genresBySub by vm.genresBySub.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -304,7 +303,15 @@ fun EditArticleScreen(
                     SectionTitle("Informações")
                     Field("Título original", a.originalTitle, { v -> update { it.copy(originalTitle = v) } })
                     Field("Ano", a.year, { v -> update { it.copy(year = v) } }, keyboardType = KeyboardType.Number)
-                    Field("Gênero", a.genre, { v -> update { it.copy(genre = v) } })
+                    Field("Gênero", a.genre, { v -> update { it.copy(genre = v) } }, hint = if (Genres.appliesTo(sub)) "Separe por vírgula: cada gênero vira uma categoria" else null)
+                    val usedGenres = genresBySub[sub].orEmpty().filterNot { Genres.matches(a.genre, it) }
+                    if (Genres.appliesTo(sub) && usedGenres.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            usedGenres.forEach { g ->
+                                AssistChip(onClick = { update { it.copy(genre = Genres.add(it.genre, g)) } }, label = { Text("+ $g") })
+                            }
+                        }
+                    }
                     Field(sub?.let(MediaLabels::creator) ?: "Criador", a.creator, { v -> update { it.copy(creator = v) } })
                     if (sub != null && MediaLabels.hasPlatform(sub)) {
                         Field("Plataforma", a.platform, { v -> update { it.copy(platform = v) } }, hint = "Onde joguei")
@@ -322,21 +329,25 @@ fun EditArticleScreen(
             }
 
             SectionTitle("Texto")
-            LongField(
-                when (category) {
-                    Category.PESSOA -> "Descrição"
-                    Category.LUGAR -> "Descrição geral"
-                    Category.MIDIA -> "Sinopse / descrição"
-                },
-                a.description, { v -> update { it.copy(description = v) } },
-            )
-            LongField("Sentimentos", a.feelings, { v -> update { it.copy(feelings = v) } })
-            LongField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, hint = "Uma curiosidade por linha")
+            if (category != Category.MIDIA || MediaLabels.hasSynopsis(sub)) {
+                MentionField(
+                    when (category) {
+                        Category.PESSOA -> "Descrição"
+                        Category.LUGAR -> "Descrição geral"
+                        Category.MIDIA -> "Sinopse / descrição"
+                    },
+                    a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id,
+                )
+            }
+            MentionField("Sentimentos", a.feelings, { v -> update { it.copy(feelings = v) } }, allArticles, a.id)
+            MentionField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, allArticles, a.id, hint = "Uma curiosidade por linha")
 
             if (category == Category.MIDIA && sub != null) {
                 SectionTitle("Minha experiência")
-                LongField(MediaLabels.favorites(sub), a.favorites, { v -> update { it.copy(favorites = v) } })
-                LongField(MediaLabels.moment(sub), a.favoriteMoment, { v -> update { it.copy(favoriteMoment = v) } })
+                MentionField(MediaLabels.favorites(sub), a.favorites, { v -> update { it.copy(favorites = v) } }, allArticles, a.id)
+                if (MediaLabels.hasMoment(sub)) {
+                    MentionField(MediaLabels.moment(sub), a.favoriteMoment, { v -> update { it.copy(favoriteMoment = v) } }, allArticles, a.id)
+                }
                 Text("Pessoas que me lembram", style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.draft.linkedPeople.mapNotNull { id -> people.firstOrNull { it.id == id } }.forEach { p ->

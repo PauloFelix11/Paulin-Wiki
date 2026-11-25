@@ -16,6 +16,7 @@ import com.paulinwiki.data.images.ImageStore
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Birthday
 import com.paulinwiki.domain.Category
+import com.paulinwiki.domain.Genres
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.isHttpUrl
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +92,18 @@ class EditArticleViewModel(
 
     val people: StateFlow<List<ArticleSummary>> =
         repo.observeCategory(Category.PESSOA, null).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Todos os artigos, para as menções com @. */
+    val allArticles: StateFlow<List<ArticleSummary>> =
+        repo.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Gêneros já usados em cada tipo de mídia (sugestões abaixo do campo Gênero). */
+    val genresBySub: StateFlow<Map<Subcategory, List<String>>> =
+        repo.observeCategory(Category.MIDIA, null).map { list ->
+            Subcategory.of(Category.MIDIA).filter(Genres::appliesTo).associateWith { s ->
+                Genres.collect(list.filter { s in it.subcategories }.map { it.genres.joinToString(", ") })
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val places: StateFlow<List<ArticleSummary>> =
         repo.observeCategory(Category.LUGAR, null).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -227,7 +241,7 @@ class EditArticleViewModel(
                     genre = fill(a.genre, details?.genre),
                     creator = fill(a.creator, details?.creator, result.creator),
                     platform = if (isGame) fill(a.platform, details?.platform) else a.platform,
-                    description = fill(a.description, details?.description),
+                    description = if (Subcategory.ALBUM in d.subcategories) a.description else fill(a.description, details?.description),
                     tmdbId = result.tmdbId ?: a.tmdbId,
                 ),
             )

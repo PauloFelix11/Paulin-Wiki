@@ -34,6 +34,7 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 initialSub = route.sub?.let(Subcategory::valueOf),
                 onOpen = { navController.navigate(ArticleRoute(it)) },
                 onCreate = { c, sub -> navController.navigate(EditRoute(category = c.name, sub = sub?.name)) },
+                initialGenre = route.genre,
             )
         }
         composable<ArticleRoute> { entry ->
@@ -43,6 +44,7 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 onEdit = { navController.navigate(EditRoute(id = it)) },
                 onOpenArticle = { navController.navigate(ArticleRoute(it)) },
                 onOpenCategory = { c, sub -> navController.navigate(CategoryRoute(c.name, sub?.name)) },
+                onOpenGenre = { sub, g -> navController.navigate(CategoryRoute(Category.MIDIA.name, sub.name, g)) },
             )
         }
         composable<EditRoute> { entry ->

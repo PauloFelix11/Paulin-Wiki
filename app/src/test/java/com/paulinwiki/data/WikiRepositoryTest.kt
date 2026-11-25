@@ -173,4 +173,40 @@ class WikiRepositoryTest {
         assertTrue(excerpt.endsWith("…"))
         assertTrue(excerpt.removeSuffix("…").split(" ").all { it == "palavra" })
     }
+
+    private fun midia(title: String, sub: Subcategory, description: String = "", genre: String = "") =
+        ArticleDraft(Article(category = Category.MIDIA, title = title, description = description, genre = genre), setOf(sub), emptyList(), emptyList())
+
+    @Test fun save_recordsMentions_andTargetSeesMentionedIn() = runTest {
+        val ana = repo.save(person("Ana Souza", Subcategory.IFTM))
+        val city = repo.save(place("Uberaba"))
+        val game = repo.save(midia("Zelda", Subcategory.JOGO, description = "Joguei com @[ana souza] em @[Uberaba] e @[Ninguém]"))
+        assertEquals(setOf(ana, city), repo.observeMentionTargets(game).first().map { it.id }.toSet())
+        assertEquals(listOf(game), repo.observeMentionedIn(ana).first().map { it.id })
+    }
+
+    @Test fun mentionsInEveryLongField_andNotOfItself() = runTest {
+        val ana = repo.save(person("Ana", Subcategory.IFTM))
+        val bia = repo.save(person("Bia", Subcategory.IFTM))
+        val draft = midia("Filme", Subcategory.FILME)
+        val id = repo.save(draft.copy(article = draft.article.copy(feelings = "@[Ana]", favorites = "@[Bia]", trivia = "@[Filme]")))
+        assertEquals(setOf(ana, bia), repo.observeMentionTargets(id).first().map { it.id }.toSet())
+    }
+
+    @Test fun renaming_updatesMentionsInOtherArticles() = runTest {
+        val ana = repo.save(person("Ana", Subcategory.IFTM))
+        val game = repo.save(midia("Zelda", Subcategory.JOGO, description = "Com @[Ana]."))
+        val draft = repo.loadDraft(ana)!!
+        repo.save(draft.copy(article = draft.article.copy(title = "Ana Souza")))
+        assertEquals("Com @[Ana Souza].", repo.loadDraft(game)!!.article.description)
+        assertEquals(listOf(ana), repo.observeMentionTargets(game).first().map { it.id })
+    }
+
+    @Test fun summaries_carryGenres_andExcerptWithoutMarkers() = runTest {
+        repo.save(person("Ana", Subcategory.IFTM))
+        val g = repo.save(midia("Zelda", Subcategory.JOGO, description = "Com @[Ana].", genre = "RPG, Ação"))
+        val s = repo.observeAll().first().first { it.id == g }
+        assertEquals(listOf("RPG", "Ação"), s.genres)
+        assertEquals("Com Ana.", s.excerpt)
+    }
 }

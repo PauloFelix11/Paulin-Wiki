@@ -10,4 +10,6 @@ data class ArticleSummary(
     val ratingTenths: Int?,
     val excerpt: String,
     val updatedAt: Long,
+    /** Gêneros (só usados como categoria em Jogos e Álbuns). */
+    val genres: List<String> = emptyList(),
 )

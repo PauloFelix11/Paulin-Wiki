@@ -96,13 +96,13 @@ object SampleData {
         )
         val album = repo.save(
             ArticleDraft(
-                Article(category = Category.MIDIA, title = "Clube da Esquina", imagePath = image(filesDir, "clube", "CE", INDIGO, DARK), creator = "Milton Nascimento & Lô Borges", year = "1972", ratingTenths = 100, favorites = "Tudo Que Você Podia Ser", favoriteMoment = "\"Porque se chamava moço, também se chamava estrada\""),
+                Article(category = Category.MIDIA, title = "Clube da Esquina", imagePath = image(filesDir, "clube", "CE", INDIGO, DARK), creator = "Milton Nascimento & Lô Borges", year = "1972", genre = "MPB, Rock", ratingTenths = 100, favorites = "Tudo Que Você Podia Ser", favoriteMoment = "\"Porque se chamava moço, também se chamava estrada\""),
                 setOf(Subcategory.ALBUM), emptyList(), listOf(bruno),
             ),
         )
         val livro = repo.save(
             ArticleDraft(
-                Article(category = Category.MIDIA, title = "Dom Casmurro", imagePath = image(filesDir, "dom", "DC", DARK, GREEN, 400, 600), creator = "Machado de Assis", year = "1899", status = MediaStatus.EM_ANDAMENTO),
+                Article(category = Category.MIDIA, title = "Dom Casmurro", imagePath = image(filesDir, "dom", "DC", DARK, GREEN, 400, 600), creator = "Machado de Assis", year = "1899", status = MediaStatus.EM_ANDAMENTO, description = "Li por indicação de @[Ana Souza] no IFTM."),
                 setOf(Subcategory.LIVRO), emptyList(), emptyList(),
             ),
         )

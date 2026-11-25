@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.article
 
+import com.paulinwiki.ui.components.MentionText
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -78,11 +80,11 @@ fun MediaExperience(a: Article, sub: Subcategory?, linkedPeople: List<com.paulin
     Column {
         if (a.favorites.isNotBlank() && sub != null) {
             SubHeading(MediaLabels.favorites(sub))
-            Text(a.favorites.trim(), style = MaterialTheme.typography.bodyLarge)
+            MentionText(a.favorites.trim())
         }
-        if (a.favoriteMoment.isNotBlank() && sub != null) {
+        if (a.favoriteMoment.isNotBlank() && sub != null && MediaLabels.hasMoment(sub)) {
             SubHeading(MediaLabels.moment(sub))
-            Text(a.favoriteMoment.trim(), style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic)
+            MentionText(a.favoriteMoment.trim(), fontStyle = FontStyle.Italic)
         }
         if (linkedPeople.isNotEmpty()) {
             SubHeading("Pessoas que me lembram")

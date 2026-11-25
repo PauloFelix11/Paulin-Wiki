@@ -54,4 +54,13 @@ class AiFieldsTest {
         val f = field(Category.PESSOA, Subcategory.IFTM, "ocupacao")
         assertEquals("Engenheira", f.get(f.set(a, "Engenheira")))
     }
+
+    @Test fun album_hasNoSynopsisNorMoment() {
+        val keys = AiFields.forArticle(com.paulinwiki.domain.Category.MIDIA, com.paulinwiki.domain.Subcategory.ALBUM).map { it.key }
+        org.junit.Assert.assertFalse("descricao" in keys)
+        org.junit.Assert.assertFalse("momento_favorito" in keys)
+        org.junit.Assert.assertTrue("favoritos" in keys)
+        val game = AiFields.forArticle(com.paulinwiki.domain.Category.MIDIA, com.paulinwiki.domain.Subcategory.JOGO).map { it.key }
+        org.junit.Assert.assertTrue("descricao" in game && "momento_favorito" in game && "favoritos" in game)
+    }
 }

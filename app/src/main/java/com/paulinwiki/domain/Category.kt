@@ -41,4 +41,5 @@ enum class MediaStatus(val label: String) {
     ABANDONADO("Abandonado"),
 }
 
-enum class LinkKind { LEMBRA_PESSOA }
+/** LEMBRA_PESSOA: "Pessoas que me lembram" (mídia → pessoa). MENCIONA: `@[Título]` no texto. */
+enum class LinkKind { LEMBRA_PESSOA, MENCIONA }

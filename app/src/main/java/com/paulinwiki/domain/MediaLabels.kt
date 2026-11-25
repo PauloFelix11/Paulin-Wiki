@@ -15,9 +15,15 @@ object MediaLabels {
         if (s == Subcategory.ALBUM) "Faixas favoritas" else "Personagens favoritos"
 
     fun moment(s: Subcategory): String =
-        if (s == Subcategory.LIVRO || s == Subcategory.ALBUM) "Trecho favorito" else "Momento favorito"
+        if (s == Subcategory.LIVRO) "Trecho favorito" else "Momento favorito"
 
     fun hasPlatform(s: Subcategory): Boolean = s == Subcategory.JOGO
 
     fun hasFavorites(s: Subcategory): Boolean = s.category == Category.MIDIA
+
+    /** Álbuns não têm sinopse. */
+    fun hasSynopsis(s: Subcategory?): Boolean = s != Subcategory.ALBUM
+
+    /** Álbuns não têm trecho/momento favorito (só faixas favoritas). */
+    fun hasMoment(s: Subcategory?): Boolean = s != Subcategory.ALBUM
 }
