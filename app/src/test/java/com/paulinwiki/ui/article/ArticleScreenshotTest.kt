@@ -201,4 +201,34 @@ class ArticleScreenshotTest {
         compose.onNodeWithTag("article_list").performScrollToNode(hasText("Manias e particularidades"))
         compose.onNodeWithText("Gira três vezes antes de deitar").assertExists()
     }
+
+    @Test fun story_infoCharactersAndTexts() {
+        render({ it.ana }, extra = { repo, _ ->
+            val cover = SampleData.image(app.filesDir, "capa_historia", "CR", 0xFF3730A3.toInt(), 0xFF111111.toInt(), 400, 600)
+            val lia = SampleData.image(app.filesDir, "lia", "LI", 0xFF0F766E.toInt(), 0xFF111111.toInt())
+            repo.save(
+                com.paulinwiki.data.ArticleDraft(
+                    com.paulinwiki.data.db.Article(
+                        category = com.paulinwiki.domain.Category.STORY, title = "Crônicas de Vidro", imagePath = cover, genre = "Fantasia",
+                        description = "Uma ladra descobre que o reino inteiro é feito de vidro.",
+                        extras = mapOf("desde" to "2019", "publicada" to "Não", "temporadas" to "Livro 1: O Reflexo\nLivro 2: A Rachadura", "planos" to "Terminar o livro 2 até dezembro"),
+                        characters = listOf(
+                            com.paulinwiki.data.db.StoryCharacter("c1", "Lia", "Protagonista, inspirada em @[Ana Souza].", lia),
+                            com.paulinwiki.data.db.StoryCharacter("c2", "Tom", "Irmão mais novo de Lia.", null),
+                        ),
+                    ),
+                    emptySet(), emptyList(), emptyList(),
+                ),
+            )
+        })
+        compose.onNodeWithText("Desde quando").assertExists()
+        compose.onNodeWithText("2019").assertExists()
+        compose.onNodeWithText("Publicada").assertExists()
+        compose.onNodeWithText("Não").assertExists()
+        compose.capture("article_story")
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Personagens"))
+        compose.onNodeWithText("Protagonista, inspirada em Ana Souza.").assertExists()
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Planos futuros"))
+        compose.onNodeWithText("Terminar o livro 2 até dezembro").assertExists()
+    }
 }

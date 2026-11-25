@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Category
 
-fun imageAspectFor(category: Category): Float = if (category == Category.MIDIA) 2f / 3f else 1f
+fun imageAspectFor(category: Category): Float = if (category == Category.MIDIA || category == Category.STORY) 2f / 3f else 1f
 
 @Composable
 fun ArticleCard(summary: ArticleSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {

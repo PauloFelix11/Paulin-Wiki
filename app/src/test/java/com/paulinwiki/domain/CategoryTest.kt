@@ -22,7 +22,7 @@ class CategoryTest {
     }
 
     @Test fun categoryLabels() =
-        assertEquals(listOf("Pessoas", "Lugares", "Mídias", "Pets"), Category.entries.map { it.label })
+        assertEquals(listOf("Pessoas", "Lugares", "Mídias", "Pets", "Histórias"), Category.entries.map { it.label })
 
     @Test fun mediaStatusLabels() =
         assertEquals(listOf("Quero ver", "Em andamento", "Concluído", "Abandonado"), MediaStatus.entries.map { it.label })

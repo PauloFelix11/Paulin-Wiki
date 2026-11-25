@@ -28,7 +28,7 @@ class CoverSearch(
      * Jogos: com a chave da RAWG, ela substitui a Steam. A busca só mostra os resultados quando
      * todas as fontes respondem, e a Steam pode demorar muito em algumas redes.
      */
-    fun sourcesFor(sub: Subcategory, tmdbKey: String?, rawgKey: String? = null): List<CoverSource> {
+    fun sourcesFor(sub: Subcategory, tmdbKey: String?, rawgKey: String? = null, query: String = ""): List<CoverSource> {
         val key = tmdbKey?.trim()?.takeIf { it.isNotEmpty() }
         val rawg = rawgKey?.trim()?.takeIf { it.isNotEmpty() }
         return when (sub) {
@@ -37,13 +37,17 @@ class CoverSearch(
             Subcategory.JOGO ->
                 if (rawg != null) listOf(RawgSource(rawg), WikipediaSource(WikiKind.GAME)) else listOf(WikipediaSource(WikiKind.GAME), SteamSource())
             Subcategory.ALBUM -> listOf(ItunesSource(), WikipediaSource(WikiKind.ALBUM))
-            Subcategory.LIVRO -> listOf(GoogleBooksSource(), OpenLibrarySource())
+            // Livros: a Wikipédia em português traz resumos em português; com um ISBN, a BrasilAPI
+            // traz os dados da edição brasileira (e a busca por nome na Wikipédia não ajudaria).
+            Subcategory.LIVRO ->
+                if (Isbn.looksLike(query)) listOf(BrasilApiIsbnSource(), GoogleBooksSource(), OpenLibrarySource())
+                else listOf(GoogleBooksSource(), WikipediaSource(WikiKind.BOOK), OpenLibrarySource())
             else -> emptyList()
         }
     }
 
     suspend fun search(sub: Subcategory, query: String): CoverSearchResult = coroutineScope {
-        val sources = sourcesFor(sub, tmdbKey(), if (sub == Subcategory.JOGO) rawgKey() else null)
+        val sources = sourcesFor(sub, tmdbKey(), if (sub == Subcategory.JOGO) rawgKey() else null, query)
         val outcomes = sources.map { source -> async { searchWithRetry(source, query) } }.awaitAll()
         val results = outcomes.flatMap { it.first }.distinctBy { it.imageUrl }
         val failures = outcomes.mapNotNull { it.second }

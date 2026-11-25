@@ -4,13 +4,14 @@ enum class Category(val label: String) {
     PESSOA("Pessoas"),
     LUGAR("Lugares"),
     MIDIA("Mídias"),
-    PET("Pets");
+    PET("Pets"),
+    STORY("Histórias");
 
-    /** Categorias sem grupo/tipo (os pets não se dividem em subcategorias). */
-    val hasSubcategories: Boolean get() = this != PET
+    /** Categorias sem grupo/tipo (pets e histórias não se dividem em subcategorias). */
+    val hasSubcategories: Boolean get() = this != PET && this != STORY
 
     /** Categorias pessoais: a IA usa só as anotações (sem busca na web). */
-    val aiNotesOnly: Boolean get() = this == PESSOA || this == PET
+    val aiNotesOnly: Boolean get() = this == PESSOA || this == PET || this == STORY
 
     /** Só pessoas podem estar em mais de um grupo (ex.: IFTM e UFU). */
     val multipleSubcategories: Boolean get() = this == PESSOA

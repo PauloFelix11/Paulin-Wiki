@@ -8,6 +8,7 @@ enum class WikiKind(val ptTemplate: String, val enTemplate: String) {
     TV("Info/Televisão", "Infobox television"),
     GAME("Info/Jogo eletrônico", "Infobox video game"),
     ALBUM("Info/Álbum", "Infobox album"),
+    BOOK("Info/Livro", "Infobox book"),
 }
 
 /**

@@ -39,7 +39,10 @@ class BackupManager(
             links = dao.allLinks(),
             groupIntros = dao.allGroupIntros(),
         )
-        val images = (data.articles.mapNotNull { it.imagePath } + data.gallery.map { it.path } + data.groupIntros.mapNotNull { it.imagePath }).distinct()
+        val images = (
+            data.articles.mapNotNull { it.imagePath } + data.gallery.map { it.path } + data.groupIntros.mapNotNull { it.imagePath } +
+                data.articles.flatMap { a -> a.characters.mapNotNull { it.imagePath } }
+            ).distinct()
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(DATA_JSON))
             zip.write(json.encodeToString(BackupData.serializer(), data).toByteArray())
@@ -113,7 +116,11 @@ class BackupManager(
 
     /** Apaga de images/ tudo o que o banco atual não usa. */
     private suspend fun removeUnreferencedImages() {
-        val used = (dao.allArticles().mapNotNull { it.imagePath } + dao.allGallery().map { it.path } + dao.allGroupIntros().mapNotNull { it.imagePath })
+        val articles = dao.allArticles()
+        val used = (
+            articles.mapNotNull { it.imagePath } + dao.allGallery().map { it.path } + dao.allGroupIntros().mapNotNull { it.imagePath } +
+                articles.flatMap { a -> a.characters.mapNotNull { it.imagePath } }
+            )
             .map { it.removePrefix("$IMAGES/") }.toSet()
         File(filesDir, IMAGES).listFiles()?.forEach { if (it.name !in used) it.deleteRecursively() }
     }
@@ -143,6 +150,7 @@ class BackupManager(
             d.articles.all { a -> a.imagePath == null || IMAGE_ENTRY.matches(a.imagePath) } &&
             d.gallery.all { IMAGE_ENTRY.matches(it.path) } &&
             d.groupIntros.all { g -> g.imagePath == null || IMAGE_ENTRY.matches(g.imagePath) } &&
+            d.articles.all { a -> a.characters.all { c -> c.imagePath == null || IMAGE_ENTRY.matches(c.imagePath) } } &&
             d.groupIntros.map { it.subcategory }.let { it.size == it.toSet().size }
         if (!ok) throw BackupException(INVALID)
     }

@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.article
 
+import androidx.compose.material.icons.filled.Person
+import com.paulinwiki.domain.StoryFields
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -144,6 +146,7 @@ fun ArticleScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var characterViewer by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val summary = ArticleSummary(a.id, a.category, a.title, a.imagePath, subs, a.ratingTenths, "", a.updatedAt)
@@ -258,8 +261,9 @@ fun ArticleScreen(
                     Sections.PESSOAS_FAVORITAS -> BodyText(a.extras[OwnerFields.favoritePeople.key].orEmpty())
                     Sections.MIDIAS_FAVORITAS -> OwnerFavoriteMedia(a, state.favoriteMedia, onOpenArticle)
                     Sections.ANOTACOES -> BodyText(a.extras[OwnerFields.notes.key].orEmpty())
-                    Sections.APRESENTACAO -> BodyText(a.description)
-                    else -> PetFields.texts.firstOrNull { it.label == title }?.let { f -> BodyText(a.extras[f.key].orEmpty()) }
+                    Sections.APRESENTACAO, Sections.RESUMO -> BodyText(a.description)
+                    Sections.PERSONAGENS -> CharacterList(a.characters, onOpenPhoto = { paths, i -> characterViewer = paths to i })
+                    else -> (PetFields.texts + StoryFields.texts).firstOrNull { it.label == title }?.let { f -> BodyText(a.extras[f.key].orEmpty()) }
                 }
             }
         }
@@ -275,6 +279,10 @@ fun ArticleScreen(
     } }
 
     viewerIndex?.let { start -> ImageViewer(gallery, start, onDismiss = { viewerIndex = null }, captions = captions) }
+    characterViewer?.let { (paths, start) ->
+        val names = a.characters.filter { it.imagePath != null }.map { it.name }
+        ImageViewer(paths, start, onDismiss = { characterViewer = null }, captions = names)
+    }
 
     if (confirmDelete) {
         AlertDialog(
@@ -284,6 +292,30 @@ fun ArticleScreen(
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Apagar") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** Personagens: foto (tocar amplia), nome e descrição com @. */
+@Composable
+private fun CharacterList(characters: List<com.paulinwiki.data.db.StoryCharacter>, onOpenPhoto: (List<String>, Int) -> Unit) {
+    val withPhoto = characters.mapNotNull { it.imagePath }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        characters.filter { it.name.isNotBlank() }.forEach { c ->
+            Row(verticalAlignment = Alignment.Top) {
+                WikiImage(
+                    c.imagePath, Icons.Filled.Person,
+                    Modifier.size(72.dp).clip(CutCornerShape(6.dp)).then(
+                        if (c.imagePath != null) Modifier.clickable { onOpenPhoto(withPhoto, withPhoto.indexOf(c.imagePath)) } else Modifier,
+                    ),
+                    contentDescription = "Foto de ${c.name}",
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    if (c.description.isNotBlank()) BodyText(c.description)
+                }
+            }
+        }
     }
 }
 

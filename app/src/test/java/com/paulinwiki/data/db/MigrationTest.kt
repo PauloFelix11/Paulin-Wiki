@@ -59,6 +59,8 @@ class MigrationTest {
         assertEquals(false, full.article.isOwner)
         assertEquals(emptyMap<String, String>(), full.article.extras)
         assertEquals(emptyList<GroupIntro>(), db.articles().allGroupIntros())
+        // 3 → 4: personagens das histórias.
+        assertEquals(emptyList<StoryCharacter>(), full.article.characters)
         db.close()
     }
 }

@@ -71,6 +71,7 @@ class BackupManagerTest {
         )
         repo.setFavorite(p, true)
         repo.save(ArticleDraft(Article(category = Category.PESSOA, title = "Paulo", isOwner = true, extras = mapOf("qualidades" to "Calmo")), emptySet(), emptyList(), emptyList()))
+        repo.save(ArticleDraft(Article(category = Category.STORY, title = "Crônicas", characters = listOf(com.paulinwiki.data.db.StoryCharacter("c1", "Lia", "", image("lia.jpg", "LIA")))), emptySet(), emptyList(), emptyList()))
         db.articles().upsertGroupIntro(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, image("iftm.jpg", "FOTO IFTM"), "Campus", 5))
     }
 
@@ -99,6 +100,7 @@ class BackupManagerTest {
         assertEquals(listOf("Formatura no IFTM", ""), db.articles().allGallery().map { it.caption })
         assertEquals(listOf(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, "images/iftm.jpg", "Campus", 5)), db.articles().allGroupIntros())
         assertEquals("FOTO IFTM", File(filesDir, "images/iftm.jpg").readText())
+        assertEquals("LIA", File(filesDir, "images/lia.jpg").readText())
         assertEquals(mapOf("qualidades" to "Calmo"), db.articles().allArticles().single { it.isOwner }.extras)
         assertEquals(true, db.articles().allArticles().single { it.title == "Ana" }.favorite)
         assertEquals("ANA", File(filesDir, "images/ana.jpg").readText())
@@ -124,12 +126,12 @@ class BackupManagerTest {
         backup.import(ByteArrayInputStream(bytes))
         assertFalse(db.articles().allArticles().any { it.title == "Extra" })
         assertFalse(File(filesDir, "images/extra.jpg").exists())
-        assertEquals(5, db.articles().allArticles().size)
+        assertEquals(6, db.articles().allArticles().size)
     }
 
     @Test fun inspect_countsArticlesAndImages() = runTest {
         seed()
-        assertEquals(BackupInfo(articles = 5, images = 5, exportedAt = 5_000L), backup.inspect(ByteArrayInputStream(exportBytes())))
+        assertEquals(BackupInfo(articles = 6, images = 6, exportedAt = 5_000L), backup.inspect(ByteArrayInputStream(exportBytes())))
     }
 
     @Test fun import_rejectsZipSlip() = runTest {

@@ -70,6 +70,17 @@ data class Article(
     @ColumnInfo(defaultValue = "0") val isOwner: Boolean = false,
     /** Campos extras por chave (página de Paulo: autoavaliação, favoritos, anotações). */
     @ColumnInfo(defaultValue = "{}") val extras: Map<String, String> = emptyMap(),
+    /** Personagens (Histórias): nome, descrição com @ e foto. */
+    @ColumnInfo(defaultValue = "[]") val characters: List<StoryCharacter> = emptyList(),
+)
+
+/** Um personagem de uma história. `id` é estável (para editar e trocar a foto sem confundir). */
+@Serializable
+data class StoryCharacter(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val name: String = "",
+    val description: String = "",
+    val imagePath: String? = null,
 )
 
 @Serializable

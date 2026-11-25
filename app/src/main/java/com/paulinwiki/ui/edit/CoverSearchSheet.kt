@@ -159,7 +159,7 @@ fun CoverSearchContent(
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            label = { Text("Nome em português ou inglês") },
+            label = { Text("Nome em português ou inglês (livros: também ISBN)") },
             singleLine = true,
             trailingIcon = { IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, contentDescription = "Buscar") } },
             modifier = Modifier.fillMaxWidth(),

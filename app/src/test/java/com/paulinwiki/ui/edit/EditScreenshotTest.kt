@@ -149,4 +149,26 @@ class EditScreenshotTest {
         compose.onNodeWithContentDescription("Tirar do grupo UFU").performClick()
         assertEquals(setOf(com.paulinwiki.domain.Subcategory.BAND), v.ui.draft.subcategories)
     }
+
+    @Test fun edit_story_fields_publishedChoice_andCharacters() {
+        val db = inMemoryDb()
+        val images = ImageStore(app.filesDir, app.contentResolver)
+        val repo = com.paulinwiki.data.WikiRepository(db, images) { 1_000L }
+        val v = EditArticleViewModel(repo, images, 0, Category.STORY, null)
+        compose.setContent {
+            PaulinWikiTheme { Surface { EditArticleScreen(v, onCancel = {}, onSaved = {}, onSearchCover = null) } }
+        }
+        compose.onNodeWithText("Tipo").assertDoesNotExist()
+        compose.onNodeWithText("Escolher capa").assertExists()
+        compose.onNodeWithText("Sim").performClick()
+        assertEquals("Sim", v.ui.draft.article.extras["publicada"])
+        compose.onNodeWithText("Não").performClick()
+        assertEquals("Não", v.ui.draft.article.extras["publicada"])
+        compose.onNodeWithText("Adicionar personagem").performClick()
+        compose.onNodeWithText("Nome do personagem 1").performTextInput("Lia")
+        assertEquals("Lia", v.ui.draft.article.characters.single().name)
+        compose.onNodeWithText("Temporadas ou livros").assertExists()
+        compose.onNodeWithText("Planos futuros").assertExists()
+        compose.capture("edit_story")
+    }
 }

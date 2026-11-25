@@ -25,6 +25,7 @@ fun Category.icon(): ImageVector = when (this) {
     Category.LUGAR -> Icons.Filled.Place
     Category.MIDIA -> Icons.Filled.PlayArrow
     Category.PET -> PawIcon
+    Category.STORY -> BookIcon
 }
 
 val HomeIcon: ImageVector get() = Icons.Filled.Home

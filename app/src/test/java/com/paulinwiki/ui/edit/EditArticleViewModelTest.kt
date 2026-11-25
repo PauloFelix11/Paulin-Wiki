@@ -349,4 +349,18 @@ class EditArticleViewModelTest {
         assertEquals(15, v.state.value.draft.gallery.size)
         assertEquals("Limite de 15 fotos no carrossel: 5 ficaram de fora", v.state.value.message)
     }
+
+    @Test fun story_characters_addEditRemove_andSaveWithoutType() = runTest {
+        val v = vm(c = Category.STORY)
+        v.loaded()
+        v.update { it.copy(title = "Crônicas", extras = mapOf("publicada" to "Não")) }
+        v.addCharacter()
+        val id = v.state.value.draft.article.characters.single().id
+        v.updateCharacter(id) { it.copy(name = "Lia", description = "Ladra") }
+        v.addCharacter()
+        v.removeCharacter(v.state.value.draft.article.characters[1].id)
+        val saved = repo.loadDraft(v.save()!!)!!.article
+        assertEquals(listOf("Lia"), saved.characters.map { it.name })
+        assertEquals("Não", saved.extras["publicada"])
+    }
 }

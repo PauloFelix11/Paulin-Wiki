@@ -6,6 +6,9 @@ import com.paulinwiki.domain.MediaLabels
 import com.paulinwiki.domain.MediaStatus
 import com.paulinwiki.domain.OwnerFields
 import com.paulinwiki.domain.PetFields
+import com.paulinwiki.domain.StoryFields
+import com.paulinwiki.domain.folded
+import com.paulinwiki.data.db.StoryCharacter
 import com.paulinwiki.domain.Rating
 import com.paulinwiki.domain.Subcategory
 
@@ -59,7 +62,52 @@ object AiFields {
     private fun extra(f: com.paulinwiki.domain.OwnerField, key: String = f.key, label: String = f.label) =
         text(key, label, true, { it.extras[f.key].orEmpty() }) { a, v -> a.copy(extras = a.extras + (f.key to v)) }
 
+    /** Personagens como texto: uma linha "Nome: descrição" por personagem. */
+    private val characters = AiField(
+        "personagens", "Personagens", true,
+        { a -> a.characters.filter { it.name.isNotBlank() }.joinToString("\n") { c -> if (c.description.isBlank()) c.name else "${c.name}: ${c.description}" } },
+        { a, v -> a.copy(characters = mergeCharacters(a.characters, v)) },
+        hint = "Personagens, um por linha, no formato Nome: descrição",
+    )
+
+    private val published = AiField(
+        "publicada", StoryFields.published.label, true, { it.extras[StoryFields.published.key].orEmpty() },
+        { a, v ->
+            StoryFields.publishedOptions.firstOrNull { it.equals(v.trim(), ignoreCase = true) || (it == "Não" && v.trim().equals("nao", true)) }
+                ?.let { a.copy(extras = a.extras + (StoryFields.published.key to it)) } ?: a
+        },
+        hint = "Já foi publicada? Exatamente Sim ou Não",
+    )
+
+    /**
+     * Junta os personagens propostos aos que existem: mesmo nome (sem acento/maiúsculas) atualiza a
+     * descrição e mantém a foto; nome novo vira personagem novo; ninguém é apagado.
+     */
+    fun mergeCharacters(current: List<StoryCharacter>, text: String): List<StoryCharacter> {
+        val result = current.toMutableList()
+        for (line in text.lines().map { it.trim().removePrefix("-").removePrefix("•").trim() }.filter { it.isNotEmpty() }) {
+            val sep = Regex("""\s*(:|—|–|\s-\s)\s*""").find(line)
+            val name = (if (sep != null) line.substring(0, sep.range.first) else line).trim()
+            val desc = if (sep != null) line.substring(sep.range.last + 1).trim() else ""
+            if (name.isEmpty()) continue
+            val i = result.indexOfFirst { it.name.folded() == name.folded() }
+            if (i >= 0) {
+                if (desc.isNotEmpty()) result[i] = result[i].copy(description = desc)
+            } else {
+                result += StoryCharacter(name = name, description = desc)
+            }
+        }
+        return result
+    }
+
     fun forArticle(category: Category, sub: Subcategory?): List<AiField> = when (category) {
+        Category.STORY -> listOf(
+            text("genero", "Gênero", true, { it.genre }) { a, v -> a.copy(genre = v) },
+            extra(StoryFields.since),
+            published,
+            text("resumo", "Resumo da história", true, { it.description }) { a, v -> a.copy(description = v) },
+            characters,
+        ) + StoryFields.texts.map { extra(it) }
         Category.PET -> listOf(
             extra(PetFields.species),
             text("apelidos", "Apelido(s)", true, { it.nicknames }) { a, v -> a.copy(nicknames = v) },

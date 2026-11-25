@@ -83,4 +83,24 @@ class AiFieldsTest {
         val f = fields.first { it.key == "manias" }
         org.junit.Assert.assertEquals("Dorme de barriga pra cima", f.get(f.set(a, "Dorme de barriga pra cima")))
     }
+
+    @Test fun story_fields_andCharactersMergeKeepingPhotos() {
+        val fields = AiFields.forArticle(com.paulinwiki.domain.Category.STORY, null)
+        org.junit.Assert.assertEquals(listOf("genero", "desde", "publicada", "resumo", "personagens", "temporadas", "planos"), fields.map { it.key })
+        val a = com.paulinwiki.data.db.Article(
+            category = com.paulinwiki.domain.Category.STORY, title = "Crônicas",
+            characters = listOf(com.paulinwiki.data.db.StoryCharacter("c1", "Lia", "Uma ladra", "images/lia.jpg")),
+        )
+        val chars = fields.first { it.key == "personagens" }
+        org.junit.Assert.assertEquals("Lia: Uma ladra", chars.get(a))
+        val b = chars.set(a, "lia: Ladra que vira rainha\nTom — irmão mais novo de @[Lia]")
+        org.junit.Assert.assertEquals(listOf("Lia", "Tom"), b.characters.map { it.name })
+        org.junit.Assert.assertEquals("Ladra que vira rainha", b.characters[0].description)
+        org.junit.Assert.assertEquals("images/lia.jpg", b.characters[0].imagePath)
+        org.junit.Assert.assertEquals("c1", b.characters[0].id)
+        org.junit.Assert.assertEquals("irmão mais novo de @[Lia]", b.characters[1].description)
+        val pub = fields.first { it.key == "publicada" }
+        org.junit.Assert.assertEquals("Sim", pub.get(pub.set(a, "sim")))
+        org.junit.Assert.assertEquals(a, pub.set(a, "talvez"))
+    }
 }

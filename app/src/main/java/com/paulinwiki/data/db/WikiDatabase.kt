@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Article::class, ArticleSubcategory::class, GalleryImage::class, ArticleLink::class, GroupIntro::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -39,7 +39,14 @@ abstract class WikiDatabase : RoomDatabase() {
             "CREATE TABLE IF NOT EXISTS `group_intros` (`subcategory` TEXT NOT NULL, `imagePath` TEXT, " +
                 "`description` TEXT NOT NULL DEFAULT '', `updatedAt` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`subcategory`))"
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /** 3 → 4: personagens das Histórias (1.9.0). */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN characters TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         fun create(context: Context): WikiDatabase =
             Room.databaseBuilder(context, WikiDatabase::class.java, "paulinwiki.db").addMigrations(*MIGRATIONS).build()

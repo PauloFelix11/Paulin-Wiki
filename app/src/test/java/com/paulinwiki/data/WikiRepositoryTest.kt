@@ -154,7 +154,7 @@ class WikiRepositoryTest {
         repo.save(person("A", Subcategory.IFTM))
         repo.save(person("B", Subcategory.IFTM))
         repo.save(place("C"))
-        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 1, Category.MIDIA to 0, Category.PET to 0), repo.observeCounts().first())
+        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 1, Category.MIDIA to 0, Category.PET to 0, Category.STORY to 0), repo.observeCounts().first())
     }
 
     @Test fun recent_ordersByUpdatedAtDesc() = runTest {
@@ -275,5 +275,21 @@ class WikiRepositoryTest {
         assertEquals(emptyList<String>(), deleter.deleted)
         repo.save(repo.loadDraft(id)!!.let { it.copy(gallery = listOf("images/p1.jpg")) })
         assertEquals(listOf("images/p2.jpg"), deleter.deleted)
+    }
+
+    @Test fun story_characterPhotos_mentions_andRenames() = runTest {
+        val ana = repo.save(person("Ana", Subcategory.IFTM))
+        val c1 = com.paulinwiki.data.db.StoryCharacter("c1", "Lia", "Inspirada em @[Ana]", "images/lia.jpg")
+        val c2 = com.paulinwiki.data.db.StoryCharacter("c2", "Tom", "", "images/tom.jpg")
+        val id = repo.save(ArticleDraft(Article(category = Category.STORY, title = "Crônicas", imagePath = "images/capa.jpg", characters = listOf(c1, c2)), emptySet(), emptyList(), emptyList()))
+        assertEquals(listOf(ana), repo.observeMentionTargets(id).first().map { it.id })
+        val d = repo.loadDraft(id)!!
+        repo.save(d.copy(article = d.article.copy(characters = listOf(c1))))
+        assertEquals(listOf("images/tom.jpg"), deleter.deleted)
+        val anaDraft = repo.loadDraft(ana)!!
+        repo.save(anaDraft.copy(article = anaDraft.article.copy(title = "Ana Souza")))
+        assertEquals("Inspirada em @[Ana Souza]", repo.loadDraft(id)!!.article.characters.single().description)
+        repo.delete(id)
+        assertTrue("images/lia.jpg" in deleter.deleted && "images/capa.jpg" in deleter.deleted)
     }
 }

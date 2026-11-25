@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.edit
 
+import androidx.compose.foundation.clickable
+import com.paulinwiki.domain.StoryFields
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.InputChipDefaults
@@ -211,6 +213,54 @@ private fun GroupPicker(selected: Set<Subcategory>, all: List<Subcategory>, onTo
     }
 }
 
+/** Personagens de uma história: foto, nome e descrição (com @) de cada um. */
+@Composable
+private fun CharactersEditor(a: Article, articles: List<ArticleSummary>, vm: EditArticleViewModel) {
+    var photoFor by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val id = photoFor
+        if (uri != null && id != null) vm.setCharacterPhoto(id, uri)
+        photoFor = null
+    }
+    SectionTitle("Personagens")
+    a.characters.forEachIndexed { i, c ->
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(88.dp).clip(CutCornerShape(6.dp)).clickable {
+                        photoFor = c.id
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                ) {
+                    WikiImage(c.imagePath, Icons.Filled.Face, Modifier.size(88.dp), contentDescription = "Foto do personagem ${i + 1}")
+                }
+                if (c.imagePath != null) TextButton(onClick = { vm.removeCharacterPhoto(c.id) }) { Text("Tirar foto") }
+                else Text("Tocar: foto", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f)) {
+                OutlinedTextField(
+                    value = c.name,
+                    onValueChange = { v -> vm.updateCharacter(c.id) { it.copy(name = v) } },
+                    label = { Text("Nome do personagem ${i + 1}") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                MentionField(
+                    "Descrição", c.description, { v -> vm.updateCharacter(c.id) { it.copy(description = v) } }, articles, a.id,
+                    minLines = 2, showHint = i == 0,
+                )
+                TextButton(onClick = { vm.removeCharacter(c.id) }) { Text("Remover personagem") }
+            }
+        }
+    }
+    ArcadeOutlinedButton(onClick = vm::addCharacter) {
+        Icon(Icons.Filled.Add, null)
+        Spacer(Modifier.width(4.dp))
+        Text("Adicionar personagem")
+    }
+}
+
 /** Autoavaliação e favoritos da página de Paulo: todos com @menções. */
 @Composable
 private fun OwnerTextFields(a: Article, articles: List<ArticleSummary>, onChange: (String, String) -> Unit) {
@@ -370,7 +420,14 @@ fun EditArticleScreen(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ArcadeOutlinedButton(onClick = { profilePicker.launch(imageOnly) }) {
-                        Text(if (category == Category.PESSOA) "Escolher foto de perfil" else if (category == Category.MIDIA) "Escolher da galeria" else "Escolher foto")
+                        Text(
+                            when (category) {
+                                Category.PESSOA -> "Escolher foto de perfil"
+                                Category.MIDIA -> "Escolher da galeria"
+                                Category.STORY -> "Escolher capa"
+                                else -> "Escolher foto"
+                            },
+                        )
                     }
                     if (category == Category.MIDIA) {
                         ArcadeOutlinedButton(onClick = { onSearchCover?.invoke() }, enabled = onSearchCover != null) {
@@ -384,6 +441,20 @@ fun EditArticleScreen(
             }
 
             when (category) {
+                Category.STORY -> {
+                    SectionTitle("Informações")
+                    Field("Gênero", a.genre, { v -> update { it.copy(genre = v) } }, placeholder = "fantasia, ficção científica…")
+                    Field(StoryFields.since.label, a.extras[StoryFields.since.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (StoryFields.since.key to v)) } }, placeholder = "ex.: desde 2019", hint = "Desde quando a história é desenvolvida")
+                    Text(StoryFields.published.label, style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StoryFields.publishedOptions.forEach { opt ->
+                            val selected = a.extras[StoryFields.published.key] == opt
+                            WikiChip(selected, opt) {
+                                update { it.copy(extras = it.extras + (StoryFields.published.key to if (selected) "" else opt)) }
+                            }
+                        }
+                    }
+                }
                 Category.PET -> {
                     SectionTitle("Informações")
                     Field(PetFields.species.label, a.extras[PetFields.species.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (PetFields.species.key to v)) } }, placeholder = "cachorro, gata, calopsita…")
@@ -447,6 +518,16 @@ fun EditArticleScreen(
                 SectionTitle("Anotações e curiosidades")
                 MentionField(OwnerFields.notes.label, a.extras[OwnerFields.notes.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (OwnerFields.notes.key to v)) } }, allArticles, a.id)
                 MentionField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, allArticles, a.id, hint = "Uma curiosidade por linha")
+            } else if (category == Category.STORY) {
+                SectionTitle("A história")
+                MentionField("Resumo da história", a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id)
+                CharactersEditor(a, allArticles, vm)
+                StoryFields.texts.forEach { f ->
+                    MentionField(
+                        f.label, a.extras[f.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (f.key to v)) } }, allArticles, a.id,
+                        hint = if (f == StoryFields.seasons) "Se a história for uma saga" else null,
+                    )
+                }
             } else if (category == Category.PET) {
                 SectionTitle("Sobre o bichinho")
                 MentionField("Apresentação", a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id)
@@ -462,6 +543,7 @@ fun EditArticleScreen(
                         Category.LUGAR -> "Descrição geral"
                         Category.MIDIA -> "Sinopse / descrição"
                         Category.PET -> "Apresentação"
+                        Category.STORY -> "Resumo da história"
                     },
                     a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id,
                 )
@@ -494,7 +576,7 @@ fun EditArticleScreen(
                 }
             }
 
-            if (category != Category.MIDIA) {
+            if (category != Category.MIDIA && category != Category.STORY) {
                 if (category == Category.PET) {
                     SectionTitle("Carrossel de fotos (${state.draft.gallery.size}/${PetFields.MAX_PHOTOS})")
                     Text(

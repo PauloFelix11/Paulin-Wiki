@@ -76,6 +76,17 @@ object DetailsParsers {
         )
     }
 
+    /** BrasilAPI: sinopse da edição brasileira, em português. */
+    fun brasilApi(body: String): MediaDetails {
+        val j = parseJson(body)
+        return MediaDetails(
+            description = j["synopsis"].str()?.trim()?.let(::plainText),
+            creator = j["authors"].array().firstOrNull().str(),
+            year = yearIn(j["year"].str()),
+            genre = j["subjects"].array().mapNotNull { it.str()?.trim() }.distinct().joinToString(", ").ifBlank { null },
+        )
+    }
+
     fun itunes(body: String): MediaDetails {
         val r = parseJson(body)["results"].array().firstOrNull()
         return MediaDetails(genre = r["primaryGenreName"].str(), creator = r["artistName"].str(), year = yearIn(r["releaseDate"].str()))
@@ -128,6 +139,7 @@ class DetailsFetcher(
                 val key = rawgKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
                 DetailsParsers.rawg(fetcher.get(CoverRequest("https://api.rawg.io/api/games/${enc(id)}?key=${enc(key)}")))
             }
+            BrasilApiIsbnSource.NAME -> DetailsParsers.brasilApi(fetcher.get(CoverRequest("https://brasilapi.com.br/api/isbn/v1/${enc(id)}")))
             "iTunes" -> DetailsParsers.itunes(fetcher.get(CoverRequest("https://itunes.apple.com/lookup?id=$id&country=BR")))
             "Google Books" -> DetailsParsers.googleBooks(fetcher.get(CoverRequest("https://www.googleapis.com/books/v1/volumes/$id")))
             "Open Library" -> DetailsParsers.openLibraryWork(fetcher.get(CoverRequest("https://openlibrary.org$id.json")))

@@ -127,7 +127,15 @@ fun WikiScaffold(navController: NavHostController) {
                             selected = selectedTab == key,
                             onClick = { navController.openTab(category) },
                             icon = { Icon(category?.icon() ?: HomeIcon, contentDescription = null) },
-                            label = { Text(category?.label ?: "Início") },
+                            // Seis abas: rótulo menor e numa linha só, para caber em telas estreitas.
+                            label = {
+                                Text(
+                                    category?.label ?: "Início",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                                 indicatorColor = MaterialTheme.colorScheme.primary,

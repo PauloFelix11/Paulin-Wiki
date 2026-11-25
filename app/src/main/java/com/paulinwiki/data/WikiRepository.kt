@@ -133,13 +133,16 @@ class WikiRepository(
                 val old = dao.getArticle(a.id)
                 if (old != null && old.title.trim() != a.title.trim()) renamedFrom = old.title
                 old?.imagePath?.let { if (it != a.imagePath) obsoleteFiles += it }
+                // Fotos de personagens que saíram ou foram trocadas.
+                val keptCharacterPhotos = a.characters.mapNotNull { it.imagePath }.toSet()
+                obsoleteFiles += old?.characters.orEmpty().mapNotNull { it.imagePath }.filter { it !in keptCharacterPhotos }
                 dao.update(a.copy(createdAt = old?.createdAt ?: now, updatedAt = now))
                 a.id
             }
             dao.clearSubcategories(id)
             dao.insertSubcategories(draft.subcategories.map { ArticleSubcategory(id, it) })
 
-            val kept = draft.gallery.toSet() + listOfNotNull(a.imagePath)
+            val kept = draft.gallery.toSet() + listOfNotNull(a.imagePath) + a.characters.mapNotNull { it.imagePath }
             obsoleteFiles += dao.gallery(id).map { it.path }.filter { it !in kept }
             // Uma foto que continua em uso (ex.: capa do pet que só mudou de posição) nunca é apagada.
             obsoleteFiles.removeAll { it in kept }
@@ -180,6 +183,7 @@ class WikiRepository(
                     favorites = fix(src.favorites),
                     favoriteMoment = fix(src.favoriteMoment),
                     extras = src.extras.mapValues { (_, v) -> fix(v) },
+                    characters = src.characters.map { it.copy(description = fix(it.description)) },
                 ),
             )
             val gallery = dao.gallery(sourceId)
@@ -193,7 +197,7 @@ class WikiRepository(
 
     suspend fun delete(id: Long) {
         val full = dao.getFull(id) ?: return
-        val files = listOfNotNull(full.article.imagePath) + full.gallery.map { it.path }
+        val files = listOfNotNull(full.article.imagePath) + full.gallery.map { it.path } + full.article.characters.mapNotNull { it.imagePath }
         dao.delete(id)
         files.forEach(images::delete)
     }
@@ -203,6 +207,7 @@ class WikiRepository(
 
         /** Campos em que dá para mencionar artigos com @. */
         fun mentionText(a: com.paulinwiki.data.db.Article): List<String> =
-            listOf(a.description, a.feelings, a.trivia, a.favorites, a.favoriteMoment) + a.extras.values
+            listOf(a.description, a.feelings, a.trivia, a.favorites, a.favoriteMoment) + a.extras.values +
+                a.characters.map { it.description }
     }
 }

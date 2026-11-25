@@ -12,6 +12,7 @@ import com.paulinwiki.covers.MediaDetails
 import com.paulinwiki.data.ArticleDraft
 import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.data.db.Article
+import com.paulinwiki.data.db.StoryCharacter
 import com.paulinwiki.data.images.ImageStore
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Birthday
@@ -236,6 +237,34 @@ class EditArticleViewModel(
         val path = _state.value.draft.gallery.getOrNull(index) ?: return
         mutate { d -> d.copy(gallery = d.gallery.filterIndexed { i, _ -> i != index }, captions = d.captions - path) }
         dropIfUnsaved(path)
+    }
+
+    // Personagens (Histórias)
+
+    fun addCharacter() = mutate { d -> d.copy(article = d.article.copy(characters = d.article.characters + StoryCharacter())) }
+
+    fun updateCharacter(id: String, transform: (StoryCharacter) -> StoryCharacter) = mutate { d ->
+        d.copy(article = d.article.copy(characters = d.article.characters.map { if (it.id == id) transform(it) else it }))
+    }
+
+    fun removeCharacter(id: String) {
+        val photo = _state.value.draft.article.characters.firstOrNull { it.id == id }?.imagePath
+        mutate { d -> d.copy(article = d.article.copy(characters = d.article.characters.filterNot { it.id == id })) }
+        dropIfUnsaved(photo)
+    }
+
+    fun setCharacterPhoto(id: String, uri: Uri) = importing {
+        val path = images.importUri(uri)
+        unsavedImports += path
+        val old = _state.value.draft.article.characters.firstOrNull { it.id == id }?.imagePath
+        updateCharacter(id) { it.copy(imagePath = path) }
+        if (old != path) dropIfUnsaved(old)
+    }
+
+    fun removeCharacterPhoto(id: String) {
+        val old = _state.value.draft.article.characters.firstOrNull { it.id == id }?.imagePath
+        updateCharacter(id) { it.copy(imagePath = null) }
+        dropIfUnsaved(old)
     }
 
     /** Legenda de uma foto da galeria (vazia = sem legenda). */

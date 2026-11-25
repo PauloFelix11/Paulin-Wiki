@@ -40,3 +40,11 @@ val PawIcon: ImageVector by lazy {
         fill = SolidColor(Color.Black),
     ).build()
 }
+
+/** Livro (Histórias). */
+val BookIcon: ImageVector by lazy {
+    ImageVector.Builder("Filled.BookWiki", 24.dp, 24.dp, 24f, 24f).addPath(
+        pathData = addPathNodes("M18,2H6C4.9,2 4,2.9 4,4v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4C20,2.9 19.1,2 18,2zM6,4h5v8l-2.5,-1.5L6,12V4z"),
+        fill = SolidColor(Color.Black),
+    ).build()
+}

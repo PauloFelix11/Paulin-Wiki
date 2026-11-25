@@ -9,6 +9,7 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.MediaLabels
 import com.paulinwiki.domain.OwnerFields
 import com.paulinwiki.domain.PetFields
+import com.paulinwiki.domain.StoryFields
 import com.paulinwiki.domain.Subcategory
 import kotlinx.coroutines.launch
 import com.paulinwiki.ui.isHttpUrl
@@ -54,6 +55,8 @@ object Sections {
     const val MIDIAS_FAVORITAS = "Mídias favoritas"
     const val ANOTACOES = "Anotações"
     const val APRESENTACAO = "Apresentação"
+    const val RESUMO = "Resumo"
+    const val PERSONAGENS = "Personagens"
 }
 
 /** Seções que aparecem na leitura, em ordem. Seções vazias ficam de fora. */
@@ -94,8 +97,15 @@ fun sectionsFor(
             PetFields.texts.filter { !a.extras[it.key].isNullOrBlank() }.map { it.label } +
             listOfNotNull(Sections.MENCIONADO_EM.takeIf { mentionedIn.isNotEmpty() })
     }
+    if (a.category == Category.STORY) {
+        return listOfNotNull(
+            Sections.RESUMO.takeIf { a.description.isNotBlank() },
+            Sections.PERSONAGENS.takeIf { a.characters.any { it.name.isNotBlank() } },
+        ) + StoryFields.texts.filter { !a.extras[it.key].isNullOrBlank() }.map { it.label } +
+            listOfNotNull(Sections.MENCIONADO_EM.takeIf { mentionedIn.isNotEmpty() })
+    }
     return when (a.category) {
-        Category.PET -> emptyList()
+        Category.PET, Category.STORY -> emptyList()
         Category.PESSOA -> listOfNotNull(Sections.DESCRICAO.takeIf { a.description.isNotBlank() }) + common + listOfNotNull(
             Sections.GALERIA.takeIf { gallery },
             Sections.APARICOES.takeIf { appearances.isNotEmpty() },

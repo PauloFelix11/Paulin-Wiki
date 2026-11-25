@@ -115,7 +115,7 @@ class CoverSearchViewModelTest {
     }
 
     @Test fun emptyResults_showsNothingFound() = runTest {
-        val v = vm(listOf("googleapis" to "googlebooks_empty.json", "openlibrary" to "openlibrary_empty.json"))
+        val v = vm(listOf("googleapis" to "googlebooks_empty.json", "wikipedia.org" to "wikipedia_empty.json", "openlibrary" to "openlibrary_empty.json"))
         v.query(Subcategory.LIVRO, "xyz")
         assertEquals(CoverUiState.Results(emptyList(), emptyList()), v.settled())
     }

@@ -17,7 +17,7 @@ class CoverSearchTest {
         assertEquals(listOf("TMDB", "TVmaze", "Wikipédia"), s.sourcesFor(Subcategory.SERIE, "k").map { it.name })
         assertEquals(listOf("Wikipédia", "Steam"), s.sourcesFor(Subcategory.JOGO, null).map { it.name })
         assertEquals(listOf("iTunes", "Wikipédia"), s.sourcesFor(Subcategory.ALBUM, null).map { it.name })
-        assertEquals(listOf("Google Books", "Open Library"), s.sourcesFor(Subcategory.LIVRO, null).map { it.name })
+        assertEquals(listOf("Google Books", "Wikipédia", "Open Library"), s.sourcesFor(Subcategory.LIVRO, null).map { it.name })
         assertEquals(emptyList<String>(), s.sourcesFor(Subcategory.IFTM, null).map { it.name })
     }
 
@@ -56,7 +56,7 @@ class CoverSearchTest {
     @Test fun allFailing_listsEverySource() = runTest {
         val result = search(FakeFetcher(emptyList())).search(Subcategory.LIVRO, "x")
         assertTrue(result.results.isEmpty())
-        assertEquals(listOf("Google Books", "Open Library"), result.failedSources)
+        assertEquals(listOf("Google Books", "Wikipédia", "Open Library"), result.failedSources)
     }
 
     @Test fun rateLimitedThenOk_retriesOnce() = runTest {
