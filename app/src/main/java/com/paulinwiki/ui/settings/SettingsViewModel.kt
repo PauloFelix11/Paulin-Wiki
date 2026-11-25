@@ -28,6 +28,7 @@ data class SettingsState(
     val busy: Boolean,
     val anthropicKeySet: Boolean = false,
     val aiModel: AiModel = AiModel.DEFAULT,
+    val rawgKeySet: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -43,10 +44,10 @@ class SettingsViewModel(
 
     private val local = MutableStateFlow(Local())
 
-    val state: StateFlow<SettingsState> = combine(settings.tmdbKey, settings.anthropicKey, settings.aiModel, local) { tmdb, anthropic, model, l ->
+    val state: StateFlow<SettingsState> = combine(settings.tmdbKey, settings.anthropicKey, settings.aiModel, settings.rawgKey, local) { tmdb, anthropic, model, rawg, l ->
         SettingsState(
             tmdbKeySet = tmdb != null, message = l.message, pendingImport = l.pendingImport, busy = l.busy,
-            anthropicKeySet = anthropic != null, aiModel = model,
+            anthropicKeySet = anthropic != null, aiModel = model, rawgKeySet = rawg != null,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsState(false, null, null, busy = true))
 
@@ -80,6 +81,11 @@ class SettingsViewModel(
     fun saveKey(key: String) = run {
         settings.setTmdbKey(key)
         if (key.isBlank()) "Chave removida" else "Chave salva"
+    }
+
+    fun saveRawgKey(key: String) = run {
+        settings.setRawgKey(key)
+        if (key.isBlank()) "Chave da RAWG removida" else "Chave da RAWG salva"
     }
 
     fun export(uri: Uri) = run {

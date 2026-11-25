@@ -33,8 +33,8 @@ class AppContainer(val context: Context) {
     val repository: WikiRepository by lazy { WikiRepository(database, images) }
     val http: OkHttpFetcher by lazy { OkHttpFetcher() }
     val settings: SettingsStore by lazy { SettingsStore(context) }
-    val coverSearch: CoverSearch by lazy { CoverSearch(http) { settings.tmdbKey.first() } }
-    val details: DetailsFetcher by lazy { DetailsFetcher(http) { settings.tmdbKey.first() } }
+    val coverSearch: CoverSearch by lazy { CoverSearch(http, rawgKey = { settings.rawgKey.first() }) { settings.tmdbKey.first() } }
+    val details: DetailsFetcher by lazy { DetailsFetcher(http, rawgKey = { settings.rawgKey.first() }) { settings.tmdbKey.first() } }
 
     /** Há uma rede com internet ativa? (Wi-Fi ou dados móveis) */
     fun isOnline(): Boolean {

@@ -21,6 +21,7 @@ class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore 
     constructor(context: Context) : this(context.settingsDataStore)
 
     val tmdbKey: Flow<String?> = store.data.map { it[TMDB_KEY]?.takeIf(String::isNotBlank) }
+    val rawgKey: Flow<String?> = store.data.map { it[RAWG_KEY]?.takeIf(String::isNotBlank) }
     val anthropicKey: Flow<String?> = store.data.map { it[ANTHROPIC_KEY]?.takeIf(String::isNotBlank) }
     val aiModel: Flow<AiModel> = store.data.map { AiModel.fromName(it[AI_MODEL]) }
 
@@ -33,6 +34,13 @@ class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore 
 
     suspend fun setAiModel(model: AiModel) {
         store.edit { it[AI_MODEL] = model.name }
+    }
+
+    suspend fun setRawgKey(key: String?) {
+        store.edit { prefs ->
+            val clean = key?.trim()
+            if (clean.isNullOrEmpty()) prefs.remove(RAWG_KEY) else prefs[RAWG_KEY] = clean
+        }
     }
 
     suspend fun setTmdbKey(key: String?) {
@@ -60,6 +68,7 @@ class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore 
         val AOTD_DATE = stringPreferencesKey("article_of_the_day_date")
         val AOTD_ID = longPreferencesKey("article_of_the_day_id")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")
+        val RAWG_KEY = stringPreferencesKey("rawg_key")
         val ANTHROPIC_KEY = stringPreferencesKey("anthropic_key")
         val AI_MODEL = stringPreferencesKey("ai_model")
     }

@@ -64,6 +64,18 @@ object DetailsParsers {
         )
     }
 
+    /** RAWG: gêneros em português; a descrição é em inglês e fica de fora (como no TVmaze). */
+    fun rawg(body: String): MediaDetails {
+        val j = parseJson(body)
+        return MediaDetails(
+            originalTitle = j["name_original"].str() ?: j["name"].str(),
+            genre = j["genres"].array().mapNotNull { it["name"].str()?.let(RawgSource::genrePt) }.joinToString(", ").ifBlank { null },
+            creator = names(j["developers"].array(), "name"),
+            year = yearIn(j["released"].str()),
+            platform = j["platforms"].array().mapNotNull { it["platform"]["name"].str() }.joinToString(", ").ifBlank { null },
+        )
+    }
+
     fun itunes(body: String): MediaDetails {
         val r = parseJson(body)["results"].array().firstOrNull()
         return MediaDetails(genre = r["primaryGenreName"].str(), creator = r["artistName"].str(), year = yearIn(r["releaseDate"].str()))
@@ -97,6 +109,7 @@ object DetailsParsers {
 /** Busca os detalhes do item escolhido na mesma fonte de onde ele veio. */
 class DetailsFetcher(
     private val fetcher: HttpFetcher,
+    private val rawgKey: suspend () -> String? = { null },
     private val tmdbKey: suspend () -> String?,
 ) {
     suspend fun details(result: CoverResult): MediaDetails? {
@@ -111,6 +124,10 @@ class DetailsFetcher(
             "Steam" -> DetailsParsers.steam(
                 fetcher.get(CoverRequest("https://store.steampowered.com/api/appdetails?appids=$id&l=brazilian&cc=BR")), id,
             )
+            RawgSource.NAME -> {
+                val key = rawgKey()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+                DetailsParsers.rawg(fetcher.get(CoverRequest("https://api.rawg.io/api/games/${enc(id)}?key=${enc(key)}")))
+            }
             "iTunes" -> DetailsParsers.itunes(fetcher.get(CoverRequest("https://itunes.apple.com/lookup?id=$id&country=BR")))
             "Google Books" -> DetailsParsers.googleBooks(fetcher.get(CoverRequest("https://www.googleapis.com/books/v1/volumes/$id")))
             "Open Library" -> DetailsParsers.openLibraryWork(fetcher.get(CoverRequest("https://openlibrary.org$id.json")))

@@ -1,0 +1,5 @@
+{"count":2,"next":null,"previous":null,"results":[
+{"id":22511,"slug":"the-legend-of-zelda-breath-of-the-wild","name":"The Legend of Zelda: Breath of the Wild","released":"2017-03-03","tba":false,"background_image":"https://media.rawg.io/media/games/cc1/cc196a5ad763955d6532cdba236f730c.jpg","rating":4.48,"platforms":[{"platform":{"id":7,"name":"Nintendo Switch","slug":"nintendo-switch"}},{"platform":{"id":10,"name":"Wii U","slug":"wii-u"}}],"genres":[{"id":4,"name":"Action","slug":"action"},{"id":3,"name":"Adventure","slug":"adventure"},{"id":5,"name":"RPG","slug":"role-playing-games-rpg"}]},
+{"id":999001,"slug":"sem-imagem","name":"Zelda Sem Imagem","released":null,"tba":true,"background_image":null,"platforms":null,"genres":[]},
+{"id":28,"slug":"red-dead-redemption-2","name":"Red Dead Redemption 2","released":"2018-10-26","tba":false,"background_image":"https://media.rawg.io/media/games/511/5118aff5091cb3efec399c808f8c598f.jpg","platforms":[{"platform":{"id":4,"name":"PC","slug":"pc"}}],"genres":[{"id":4,"name":"Action","slug":"action"}]}
+]}

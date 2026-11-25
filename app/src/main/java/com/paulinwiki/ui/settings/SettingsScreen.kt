@@ -85,6 +85,7 @@ fun SettingsRouteScreen() {
             onOpenUrl = { openExternal(context, it) },
             onSaveAnthropicKey = vm::saveAnthropicKey,
             onSelectModel = vm::setAiModel,
+            onSaveRawgKey = vm::saveRawgKey,
         )
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -110,8 +111,10 @@ fun SettingsContent(
     onOpenUrl: (String) -> Unit,
     onSaveAnthropicKey: (String) -> Unit = {},
     onSelectModel: (AiModel) -> Unit = {},
+    onSaveRawgKey: (String) -> Unit = {},
 ) {
     var key by remember { mutableStateOf("") }
+    var rawgKey by remember { mutableStateOf("") }
     var anthropicKey by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -139,6 +142,25 @@ fun SettingsContent(
         ArcadeButton(onClick = { onSaveKey(key); key = "" }, enabled = key.isNotBlank()) { Text("Salvar chave") }
         if (state.tmdbKeySet) TextButton(onClick = { onSaveKey("") }) { Text("Remover chave") }
         TextButton(onClick = { onOpenUrl("https://www.themoviedb.org/settings/api") }) { Text("Como conseguir uma chave") }
+
+        Text(
+            if (state.rawgKeySet) "Chave da RAWG configurada ✓ Jogos usam a RAWG (no lugar da Steam) e a Wikipédia."
+            else "Sem chave da RAWG: jogos usam a Wikipédia e a Steam. Com uma chave grátis da RAWG " +
+                "(mais de 500 mil jogos), a busca de jogos fica mais rápida e completa.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = rawgKey,
+            onValueChange = { rawgKey = it },
+            label = { Text("Chave da API da RAWG") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ArcadeButton(onClick = { onSaveRawgKey(rawgKey); rawgKey = "" }, enabled = rawgKey.isNotBlank()) { Text("Salvar chave da RAWG") }
+        if (state.rawgKeySet) TextButton(onClick = { onSaveRawgKey("") }) { Text("Remover chave da RAWG") }
+        TextButton(onClick = { onOpenUrl("https://rawg.io/apidocs") }) { Text("Como conseguir a chave da RAWG") }
 
         Heading("Assistente de IA (Claude)")
         Text(

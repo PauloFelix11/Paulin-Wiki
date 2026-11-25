@@ -21,14 +21,21 @@ data class CoverSearchResult(
 class CoverSearch(
     private val fetcher: HttpFetcher,
     private val retryDelay: suspend (Long) -> Unit = { delay(it * 1000) },
+    private val rawgKey: suspend () -> String? = { null },
     private val tmdbKey: suspend () -> String?,
 ) {
-    fun sourcesFor(sub: Subcategory, tmdbKey: String?): List<CoverSource> {
+    /**
+     * Jogos: com a chave da RAWG, ela substitui a Steam. A busca só mostra os resultados quando
+     * todas as fontes respondem, e a Steam pode demorar muito em algumas redes.
+     */
+    fun sourcesFor(sub: Subcategory, tmdbKey: String?, rawgKey: String? = null): List<CoverSource> {
         val key = tmdbKey?.trim()?.takeIf { it.isNotEmpty() }
+        val rawg = rawgKey?.trim()?.takeIf { it.isNotEmpty() }
         return when (sub) {
             Subcategory.FILME -> listOfNotNull(key?.let { TmdbSource(TmdbKind.MOVIE, it) }, WikipediaSource(WikiKind.FILM))
             Subcategory.SERIE -> listOfNotNull(key?.let { TmdbSource(TmdbKind.TV, it) }, TvMazeSource(), WikipediaSource(WikiKind.TV))
-            Subcategory.JOGO -> listOf(WikipediaSource(WikiKind.GAME), SteamSource())
+            Subcategory.JOGO ->
+                if (rawg != null) listOf(RawgSource(rawg), WikipediaSource(WikiKind.GAME)) else listOf(WikipediaSource(WikiKind.GAME), SteamSource())
             Subcategory.ALBUM -> listOf(ItunesSource(), WikipediaSource(WikiKind.ALBUM))
             Subcategory.LIVRO -> listOf(GoogleBooksSource(), OpenLibrarySource())
             else -> emptyList()
@@ -36,7 +43,7 @@ class CoverSearch(
     }
 
     suspend fun search(sub: Subcategory, query: String): CoverSearchResult = coroutineScope {
-        val sources = sourcesFor(sub, tmdbKey())
+        val sources = sourcesFor(sub, tmdbKey(), if (sub == Subcategory.JOGO) rawgKey() else null)
         val outcomes = sources.map { source -> async { searchWithRetry(source, query) } }.awaitAll()
         val results = outcomes.flatMap { it.first }.distinctBy { it.imageUrl }
         val failures = outcomes.mapNotNull { it.second }

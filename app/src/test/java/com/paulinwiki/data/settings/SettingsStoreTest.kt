@@ -55,4 +55,12 @@ class SettingsStoreTest {
         store.save(pick)
         assertEquals(pick, store.load())
     }
+
+    @Test fun rawgKey_trimmed_andBlankRemoves() = runTest {
+        val store = SettingsStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "r.preferences_pb") })
+        store.setRawgKey("  abc  ")
+        assertEquals("abc", store.rawgKey.first())
+        store.setRawgKey(" ")
+        assertEquals(null, store.rawgKey.first())
+    }
 }

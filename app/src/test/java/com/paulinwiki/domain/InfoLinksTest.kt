@@ -27,7 +27,7 @@ class InfoLinksTest {
 
     @Test fun otherTypesSites() {
         assertEquals(listOf("TMDB", "Filmow", "AdoroCinema", "Wikipédia"), InfoLinks.forMedia(SERIE, "x", null).map { it.site })
-        assertEquals(listOf("Wikipédia", "Metacritic", "HowLongToBeat", "IGDB"), InfoLinks.forMedia(JOGO, "x", null).map { it.site })
+        assertEquals(listOf("RAWG", "Wikipédia", "Metacritic", "HowLongToBeat", "IGDB"), InfoLinks.forMedia(JOGO, "x", null).map { it.site })
         assertEquals(listOf("Last.fm", "Wikipédia", "Discogs", "Genius"), InfoLinks.forMedia(ALBUM, "x", null).map { it.site })
         assertEquals(listOf("Skoob", "Goodreads", "Google Livros", "Wikipédia"), InfoLinks.forMedia(LIVRO, "x", null).map { it.site })
     }

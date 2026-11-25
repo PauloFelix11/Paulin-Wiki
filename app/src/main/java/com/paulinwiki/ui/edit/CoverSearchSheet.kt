@@ -50,9 +50,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.SubcomposeAsyncImage
 import com.paulinwiki.covers.CoverResult
+import com.paulinwiki.covers.RawgSource
 import com.paulinwiki.covers.failureSummary
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.InfoLinks
+import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.appContainer
 import com.paulinwiki.ui.components.icon
 import com.paulinwiki.ui.openExternal
@@ -74,6 +76,7 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
         )
     }
     val anthropicKey by container.settings.anthropicKey.collectAsStateWithLifecycle(initialValue = null)
+    val rawgKey by container.settings.rawgKey.collectAsStateWithLifecycle(initialValue = "?")
     val state by vm.state.collectAsStateWithLifecycle()
     val tmdbHint by vm.tmdbHint.collectAsStateWithLifecycle()
     val edit = editVm.ui
@@ -117,6 +120,8 @@ fun CoverSearchSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
                 onUseCover = { useCover = it },
                 onAiSearch = if (anthropicKey != null && sub != null) ({ vm.queryWithAi(sub, query) }) else null,
                 onCancelAi = vm::cancelAi,
+                rawgHint = sub == Subcategory.JOGO && rawgKey == null,
+                onOpenUrl = { openExternal(context, it) },
             )
             if (downloading) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -137,6 +142,8 @@ fun CoverSearchContent(
     onUseCover: (Boolean) -> Unit = {},
     onAiSearch: (() -> Unit)? = null,
     onCancelAi: () -> Unit = {},
+    rawgHint: Boolean = false,
+    onOpenUrl: (String) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Buscar capa e dados", style = MaterialTheme.typography.titleLarge)
@@ -208,6 +215,18 @@ fun CoverSearchContent(
                 ArcadeOutlinedButton(onClick = onAiSearch, modifier = Modifier.fillMaxWidth()) { Text("✨ Buscar com IA") }
             }
         }
+        if (state is CoverUiState.Results && state.items.any { it.source == RawgSource.NAME }) {
+            // Pedido dos termos da RAWG: citar a fonte com link.
+            Text(
+                "Dados e imagens de jogos: RAWG (rawg.io)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable { onOpenUrl(RawgSource.SITE) },
+            )
+        }
+        if (rawgHint) {
+            Text(RAWG_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
         if (tmdbHint) {
             Text(CoverSearchViewModel.TMDB_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
@@ -215,3 +234,5 @@ fun CoverSearchContent(
         ArcadeOutlinedButton(onClick = onGallery, modifier = Modifier.fillMaxWidth()) { Text("Escolher da galeria") }
     }
 }
+
+const val RAWG_HINT = "Dica: com a chave grátis da RAWG (Configurações), a busca de jogos fica mais rápida e completa."

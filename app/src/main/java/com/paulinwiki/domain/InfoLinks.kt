@@ -33,6 +33,7 @@ object InfoLinks {
                 wikipedia(q),
             )
             Subcategory.JOGO -> listOf(
+                InfoLink("RAWG", "https://rawg.io/search?query=$q"),
                 wikipedia(q),
                 InfoLink("Metacritic", "https://www.metacritic.com/search/$q/?category=13"),
                 InfoLink("HowLongToBeat", "https://howlongtobeat.com/?q=$q"),
