@@ -5,6 +5,7 @@ import com.paulinwiki.data.db.ArticleFull
 import com.paulinwiki.data.db.ArticleLink
 import com.paulinwiki.data.db.ArticleSubcategory
 import com.paulinwiki.data.db.GalleryImage
+import com.paulinwiki.data.db.GroupIntro
 import com.paulinwiki.data.db.WikiDatabase
 import com.paulinwiki.data.db.toSummary
 import com.paulinwiki.data.images.ImageDeleter
@@ -34,6 +35,20 @@ class WikiRepository(
         dao.observeCategoryFull(c).summaries().map { list ->
             if (sub == null) list else list.filter { sub in it.subcategories }
         }
+
+    /** ★: não muda a data de edição. */
+    suspend fun setFavorite(id: Long, favorite: Boolean) = dao.setFavorite(id, favorite)
+
+    suspend fun ownerId(): Long? = dao.ownerId()
+
+    fun observeGroupIntro(sub: Subcategory): Flow<GroupIntro?> = dao.observeGroupIntro(sub)
+
+    /** Salva a apresentação do grupo; a foto antiga (se trocada) é apagada. */
+    suspend fun saveGroupIntro(intro: GroupIntro) {
+        val old = dao.groupIntro(intro.subcategory)
+        dao.upsertGroupIntro(intro.copy(description = intro.description.trim(), updatedAt = clock()))
+        old?.imagePath?.let { if (it != intro.imagePath) images.delete(it) }
+    }
 
     fun observeRecent(limit: Int): Flow<List<ArticleSummary>> = dao.observeRecentFull(limit).summaries()
 
@@ -109,6 +124,7 @@ class WikiRepository(
         val obsoleteFiles = mutableListOf<String>()
         val id = db.withTransaction {
             val a = draft.article
+            if (a.isOwner && a.id == 0L && dao.ownerId() != null) throw IllegalStateException("Sua página já existe")
             var renamedFrom: String? = null
             val id = if (a.id == 0L) {
                 dao.insert(a.copy(createdAt = now, updatedAt = now))
@@ -160,6 +176,7 @@ class WikiRepository(
                     trivia = fix(src.trivia),
                     favorites = fix(src.favorites),
                     favoriteMoment = fix(src.favoriteMoment),
+                    extras = src.extras.mapValues { (_, v) -> fix(v) },
                 ),
             )
             val gallery = dao.gallery(sourceId)
@@ -183,6 +200,6 @@ class WikiRepository(
 
         /** Campos em que dá para mencionar artigos com @. */
         fun mentionText(a: com.paulinwiki.data.db.Article): List<String> =
-            listOf(a.description, a.feelings, a.trivia, a.favorites, a.favoriteMoment)
+            listOf(a.description, a.feelings, a.trivia, a.favorites, a.favoriteMoment) + a.extras.values
     }
 }

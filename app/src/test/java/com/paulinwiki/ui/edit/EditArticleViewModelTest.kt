@@ -322,4 +322,15 @@ class EditArticleViewModelTest {
         assertEquals(emptyMap<String, String>(), v.state.value.draft.captions)
         assertEquals(d.gallery, v.state.value.draft.gallery)
     }
+
+    @Test fun newOwnerPage_isNamedPaulo_andSavesWithoutGroup() = runTest {
+        val v = EditArticleViewModel(repo, images, 0, Category.PESSOA, null, owner = true)
+        assertEquals("Paulo", v.state.value.draft.article.title)
+        assertTrue(v.state.value.draft.article.isOwner)
+        v.update { it.copy(extras = it.extras + ("qualidades" to "Calmo")) }
+        val id = v.save()!!
+        val saved = repo.loadDraft(id)!!.article
+        assertTrue(saved.isOwner)
+        assertEquals("Calmo", saved.extras["qualidades"])
+    }
 }

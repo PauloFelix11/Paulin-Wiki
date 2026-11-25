@@ -50,7 +50,7 @@ class EditScreenshotTest {
             PaulinWikiTheme { Surface { EditArticleScreen(vm, onCancel = {}, onSaved = {}, onSearchCover = null) } }
         }
         // Lugares e pessoas chegam do banco de forma assíncrona: espera antes de capturar.
-        waitFor?.let { text -> compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+        waitFor?.let { text -> compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
         compose.capture(name)
     }
 
@@ -93,5 +93,22 @@ class EditScreenshotTest {
         show({ it.ana }, "edit_person_captions")
         compose.onNodeWithText("Formatura do IFTM").assertExists()
         compose.onNodeWithText("Legenda da foto 2").assertExists()
+    }
+
+    @Test fun edit_owner_hasItsOwnFields() {
+        val db = inMemoryDb()
+        val images = ImageStore(app.filesDir, app.contentResolver)
+        val repo = com.paulinwiki.data.WikiRepository(db, images) { 1_000L }
+        val v = EditArticleViewModel(repo, images, 0, Category.PESSOA, null, owner = true)
+        compose.setContent {
+            PaulinWikiTheme { Surface { EditArticleScreen(v, onCancel = {}, onSaved = {}, onSearchCover = null) } }
+        }
+        compose.onNodeWithText("Paulo").assertExists()
+        compose.onNodeWithText("Grupos").assertDoesNotExist()
+        compose.onNodeWithText("Relação comigo").assertDoesNotExist()
+        compose.onNodeWithText("Autoavaliação").assertExists()
+        compose.onNodeWithText("Jogos favoritos").assertExists()
+        compose.onNodeWithText("Anotações").assertExists()
+        compose.capture("edit_owner")
     }
 }

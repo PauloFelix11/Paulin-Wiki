@@ -12,10 +12,14 @@ object Prompts {
             "\"eu\" é Paulin. Não deduza o gênero das outras pessoas pelo nome; use o que as anotações disserem " +
             "ou uma forma neutra."
 
-    fun fill(category: Category, fields: List<AiField>): String {
+    fun fill(category: Category, fields: List<AiField>, owner: Boolean = false): String {
         val personal = fields.filter { it.personal }.joinToString(", ") { it.key }
-        val rules = when (category) {
-            Category.PESSOA ->
+        val rules = when {
+            owner ->
+                "Esta é a página do próprio Paulin (Paulo): autoavaliação, pessoas e mídias favoritas, anotações. " +
+                    "Use apenas o que está nas anotações dele, escrevendo sobre ele em terceira pessoa. " +
+                    "Não invente nem deduza nada. Campo sem informação nas anotações = null."
+            category == Category.PESSOA ->
                 "Esta é uma pessoa real da vida de Paulin. Use apenas o que está nas anotações. " +
                     "Não invente nem deduza nada sobre a pessoa. Campo sem informação nas anotações = null."
             else ->
@@ -28,16 +32,18 @@ object Prompts {
             $rules
             Escreva em português do Brasil, em tom de enciclopédia, sem markdown.
             Datas no formato dd/mm/aaaa. Curiosidades: uma por linha, sem marcadores.
+            Para citar um artigo da wiki num texto, escreva exatamente @[Título] usando só os títulos da lista enviada; cite apenas o que as anotações ou a pesquisa mencionarem.
             Ao terminar, chame a ferramenta preencher_campos exatamente uma vez.
         """.trimIndent()
     }
 
-    fun fillUser(article: Article, sub: Subcategory?, notes: String, fields: List<AiField>): String = buildString {
+    fun fillUser(article: Article, sub: Subcategory?, notes: String, fields: List<AiField>, mentionTitles: List<String> = emptyList()): String = buildString {
         append("Página: ${article.category.label}")
         sub?.let { append(" · ${it.label}") }
         append("\nTítulo: ${article.title}\n")
         val current = fields.mapNotNull { f -> f.get(article).takeIf { it.isNotBlank() }?.let { "- ${f.label}: $it" } }
         if (current.isNotEmpty()) append("Valores atuais:\n${current.joinToString("\n")}\n")
+        if (mentionTitles.isNotEmpty()) append("Artigos que podem ser citados: ${mentionTitles.take(300).joinToString(", ") { "@[$it]" }}\n")
         append("Anotações de Paulin:\n${notes.trim().ifEmpty { "(nenhuma)" }}")
     }
 
@@ -66,5 +72,30 @@ object Prompts {
         r.otherCaptions.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { append("Outras legendas desta galeria: ${it.joinToString(" | ")}\n") }
         if (r.mentionTitles.isNotEmpty()) append("Artigos que podem ser citados: ${r.mentionTitles.take(300).joinToString(", ") { "@[$it]" }}\n")
         append("Instrução de Paulin: ${r.instruction.trim().ifEmpty { "(nenhuma)" }}")
+    }
+
+    /** Fotos largas do lugar de um grupo (escola, faculdade, empresa…). */
+    fun placePhotos(): String = """
+        Você encontra fotos do lugar ligado a um grupo de pessoas da vida de Paulin (escola, faculdade, empresa ou outro).
+        Use a busca na web e devolva até 6 fotos: URL direta do arquivo de imagem (jpg, png ou webp), de preferência
+        paisagem (horizontal) mostrando a fachada, o campus ou a sede, de upload.wikimedia.org ou do site oficial.
+        Use a instrução de Paulin para saber exatamente qual lugar é (cidade, unidade). Não devolva logotipos.
+        Ao terminar, chame a ferramenta propor_capas exatamente uma vez.
+    """.trimIndent()
+
+    fun groupDescription(): String = """
+        Você escreve a apresentação breve de um grupo de pessoas da vida de Paulin, na wiki pessoal dele (PaulinWiki).
+        $OWNER
+        O grupo tem o nome de um lugar (escola, faculdade, empresa ou outro). Use a instrução de Paulin para saber
+        exatamente qual é, e a busca na web para os fatos públicos (o que é, onde fica). Se não tiver certeza de algo, deixe de fora.
+        De 2 a 4 frases, em português do Brasil, tom de enciclopédia, sem markdown.
+        Para citar um artigo da wiki, escreva exatamente @[Título] usando só os títulos da lista; cite apenas o que fizer parte do lugar.
+        Ao terminar, chame a ferramenta propor_descricao exatamente uma vez.
+    """.trimIndent()
+
+    fun groupUser(group: String, instruction: String, mentionTitles: List<String>): String = buildString {
+        append("Grupo: $group\n")
+        if (mentionTitles.isNotEmpty()) append("Artigos que podem ser citados: ${mentionTitles.take(300).joinToString(", ") { "@[$it]" }}\n")
+        append("Instrução de Paulin: ${instruction.trim().ifEmpty { "(nenhuma)" }}")
     }
 }

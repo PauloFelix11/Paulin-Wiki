@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArticleRoute(val id: Long)
 
 /** id 0 = nova página (então `category`/`sub` dizem onde criar). */
-@Serializable data class EditRoute(val id: Long = 0, val category: String = "", val sub: String? = null)
+@Serializable data class EditRoute(val id: Long = 0, val category: String = "", val sub: String? = null, val owner: Boolean = false)
 
 @Serializable data object SearchRoute
 

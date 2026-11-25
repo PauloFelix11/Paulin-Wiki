@@ -36,6 +36,7 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 onOpen = { navController.navigate(ArticleRoute(it)) },
                 onCreate = { c, sub -> navController.navigate(EditRoute(category = c.name, sub = sub?.name)) },
                 initialGenre = route.genre,
+                onCreateOwner = { navController.navigate(EditRoute(category = Category.PESSOA.name, owner = true)) },
             )
         }
         composable<ArticleRoute> { entry ->
@@ -66,6 +67,7 @@ fun WikiNavHost(navController: NavHostController, modifier: Modifier = Modifier)
                 aiSheet = { vm, dismiss -> AiFillSheet(vm, dismiss) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 captionSheet = { vm, path, i, dismiss -> CaptionAiSheet(vm, path, i, dismiss) },
+                owner = route.owner,
             )
         }
         composable<SearchRoute> {

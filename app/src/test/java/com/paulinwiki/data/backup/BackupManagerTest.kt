@@ -69,9 +69,13 @@ class BackupManagerTest {
                 setOf(Subcategory.FILME), emptyList(), listOf(p),
             ),
         )
+        repo.setFavorite(p, true)
+        repo.save(ArticleDraft(Article(category = Category.PESSOA, title = "Paulo", isOwner = true, extras = mapOf("qualidades" to "Calmo")), emptySet(), emptyList(), emptyList()))
+        db.articles().upsertGroupIntro(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, image("iftm.jpg", "FOTO IFTM"), "Campus", 5))
     }
 
-    private suspend fun snapshot() = listOf(
+    private suspend fun snapshot(): List<Any> = listOf(
+        db.articles().allGroupIntros(),
         db.articles().allArticles(), db.articles().allSubcategories().sortedBy { it.articleId * 100 + it.subcategory.ordinal },
         db.articles().allGallery(), db.articles().allLinks(),
     )
@@ -93,6 +97,10 @@ class BackupManagerTest {
         }
         assertEquals(before, snapshot())
         assertEquals(listOf("Formatura no IFTM", ""), db.articles().allGallery().map { it.caption })
+        assertEquals(listOf(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, "images/iftm.jpg", "Campus", 5)), db.articles().allGroupIntros())
+        assertEquals("FOTO IFTM", File(filesDir, "images/iftm.jpg").readText())
+        assertEquals(mapOf("qualidades" to "Calmo"), db.articles().allArticles().single { it.isOwner }.extras)
+        assertEquals(true, db.articles().allArticles().single { it.title == "Ana" }.favorite)
         assertEquals("ANA", File(filesDir, "images/ana.jpg").readText())
     }
 
@@ -116,12 +124,12 @@ class BackupManagerTest {
         backup.import(ByteArrayInputStream(bytes))
         assertFalse(db.articles().allArticles().any { it.title == "Extra" })
         assertFalse(File(filesDir, "images/extra.jpg").exists())
-        assertEquals(4, db.articles().allArticles().size)
+        assertEquals(5, db.articles().allArticles().size)
     }
 
     @Test fun inspect_countsArticlesAndImages() = runTest {
         seed()
-        assertEquals(BackupInfo(articles = 4, images = 4, exportedAt = 5_000L), backup.inspect(ByteArrayInputStream(exportBytes())))
+        assertEquals(BackupInfo(articles = 5, images = 5, exportedAt = 5_000L), backup.inspect(ByteArrayInputStream(exportBytes())))
     }
 
     @Test fun import_rejectsZipSlip() = runTest {

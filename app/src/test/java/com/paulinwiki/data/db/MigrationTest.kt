@@ -27,7 +27,7 @@ class MigrationTest {
         "CREATE INDEX IF NOT EXISTS `index_article_links_toId` ON `article_links` (`toId`)",
     )
 
-    @Test fun v1To2_keepsDataAndAddsEmptyCaptions() = runTest {
+    @Test fun v1ToLatest_keepsData_andAddsNewColumnsAndTables() = runTest {
         val name = "migration-test.db"
         context.deleteDatabase(name)
         val helper = FrameworkSQLiteOpenHelperFactory().create(
@@ -54,6 +54,11 @@ class MigrationTest {
         val full = db.articles().getFull(1)!!
         assertEquals("Ana", full.article.title)
         assertEquals(listOf("images/a.jpg" to ""), full.orderedGallery.map { it.path to it.caption })
+        // 2 → 3: sem favorito, não é a página de Paulo, sem extras, e a tabela dos grupos existe.
+        assertEquals(false, full.article.favorite)
+        assertEquals(false, full.article.isOwner)
+        assertEquals(emptyMap<String, String>(), full.article.extras)
+        assertEquals(emptyList<GroupIntro>(), db.articles().allGroupIntros())
         db.close()
     }
 }

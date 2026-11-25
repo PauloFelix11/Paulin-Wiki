@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.LinkKind
+import com.paulinwiki.domain.Subcategory
 import kotlinx.coroutines.flow.Flow
 
 data class CategoryCount(val category: Category, val count: Int)
@@ -59,6 +60,25 @@ interface ArticleDao {
 
     @Query("SELECT id FROM articles WHERE parentId = :id")
     suspend fun childIds(id: Long): List<Long>
+
+    @Query("UPDATE articles SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    @Query("SELECT id FROM articles WHERE isOwner = 1 ORDER BY id LIMIT 1")
+    suspend fun ownerId(): Long?
+
+    @Query("SELECT * FROM group_intros WHERE subcategory = :sub")
+    fun observeGroupIntro(sub: Subcategory): Flow<GroupIntro?>
+
+    @Query("SELECT * FROM group_intros WHERE subcategory = :sub")
+    suspend fun groupIntro(sub: Subcategory): GroupIntro?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGroupIntro(intro: GroupIntro)
+
+    @Query("SELECT * FROM group_intros ORDER BY subcategory") suspend fun allGroupIntros(): List<GroupIntro>
+    @Query("DELETE FROM group_intros") suspend fun deleteAllGroupIntros()
+    @Insert suspend fun insertAllGroupIntros(items: List<GroupIntro>)
 
     @Insert suspend fun insert(article: Article): Long
     @Update suspend fun update(article: Article)

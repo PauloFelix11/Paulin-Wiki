@@ -63,4 +63,15 @@ class AiFieldsTest {
         val game = AiFields.forArticle(com.paulinwiki.domain.Category.MIDIA, com.paulinwiki.domain.Subcategory.JOGO).map { it.key }
         org.junit.Assert.assertTrue("descricao" in game && "momento_favorito" in game && "favoritos" in game)
     }
+
+    @Test fun owner_coversEveryOwnerField_andSetsExtras() {
+        val keys = AiFields.forOwner().map { it.key }
+        for (f in com.paulinwiki.domain.OwnerFields.all) org.junit.Assert.assertTrue(f.key, f.key in keys)
+        org.junit.Assert.assertTrue("descricao" in keys && "curiosidades" in keys && "aniversario" in keys)
+        org.junit.Assert.assertFalse("relacao" in keys || "primeira_aparicao" in keys || "sentimentos" in keys)
+        val a = com.paulinwiki.data.db.Article(category = com.paulinwiki.domain.Category.PESSOA, title = "Paulo", isOwner = true)
+        val f = AiFields.forOwner().first { it.key == "qualidades" }
+        org.junit.Assert.assertEquals("Paciente", f.get(f.set(a, "Paciente")))
+        org.junit.Assert.assertEquals(AiFields.forOwner().map { it.key }, AiFields.forArticle(a).map { it.key })
+    }
 }

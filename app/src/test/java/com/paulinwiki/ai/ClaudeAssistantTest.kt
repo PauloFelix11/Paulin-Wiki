@@ -53,7 +53,7 @@ class ClaudeAssistantTest {
 
     @Test fun pessoa_requestHasNoWebSearch_andStrictTool() = runTest {
         ok("tool_use_pessoa.json")
-        assistant().fill(ana, Subcategory.IFTM, "conheci no IFTM, é engenheira")
+        assistant().fill(ana, Subcategory.IFTM, "conheci no IFTM, é engenheira", emptyList())
         val request = server.takeRequest()
         assertEquals("Bearer test-key", request.headers["authorization"])
         val b = request.body!!.utf8()
@@ -66,7 +66,7 @@ class ClaudeAssistantTest {
 
     @Test fun pessoa_returnsValues_andCost() = runTest {
         ok("tool_use_pessoa.json")
-        val r = assistant().fill(ana, Subcategory.IFTM, "notas")
+        val r = assistant().fill(ana, Subcategory.IFTM, "notas", emptyList())
         assertEquals("Engenheira civil", r.values["ocupacao"])
         assertEquals("Uberaba (MG)", r.values["cidade_natal"])
         assertNull(r.values["nome_completo"])
@@ -75,17 +75,17 @@ class ClaudeAssistantTest {
 
     @Test fun unknownKeysIgnored() = runTest {
         ok("tool_use_pessoa.json")
-        assertFalse("campo_x" in assistant().fill(ana, Subcategory.IFTM, "notas").values)
+        assertFalse("campo_x" in assistant().fill(ana, Subcategory.IFTM, "notas", emptyList()).values)
     }
 
     @Test fun pessoa_blankNotes_throwsMissingNotes_withoutRequest() = runTest {
-        expect<AiError.MissingNotes> { assistant().fill(ana, Subcategory.IFTM, "   ") }
+        expect<AiError.MissingNotes> { assistant().fill(ana, Subcategory.IFTM, "   ", emptyList()) }
         assertEquals(0, server.requestCount)
     }
 
     @Test fun midia_haiku_usesBasicWebSearch() = runTest {
         ok("tool_use_midia.json")
-        val r = assistant().fill(filme, Subcategory.FILME, "")
+        val r = assistant().fill(filme, Subcategory.FILME, "", emptyList())
         val b = body()
         assertTrue(b, "\"type\":\"web_search_20250305\"" in b && "\"max_uses\":3" in b)
         assertFalse(b, "fallbacks" in b)
@@ -96,7 +96,7 @@ class ClaudeAssistantTest {
     @Test fun midia_opus_usesDynamicWebSearch_andFallbacks() = runTest {
         model = AiModel.OPUS_5_5
         ok("tool_use_midia.json")
-        assistant().fill(filme, Subcategory.FILME, "")
+        assistant().fill(filme, Subcategory.FILME, "", emptyList())
         val req = server.takeRequest()
         val b = req.body!!.utf8()
         assertTrue(b, "\"model\":\"claude-opus-5-5\"" in b && "\"type\":\"web_search_20260209\"" in b)
@@ -107,7 +107,7 @@ class ClaudeAssistantTest {
     @Test fun pauseTurn_continuesWithAssistantContent() = runTest {
         ok("pause_turn.json")
         ok("tool_use_midia.json")
-        val r = assistant().fill(filme, Subcategory.FILME, "")
+        val r = assistant().fill(filme, Subcategory.FILME, "", emptyList())
         server.takeRequest()
         val second = body()
         assertTrue(second, "srvtoolu_01" in second)
@@ -117,39 +117,39 @@ class ClaudeAssistantTest {
 
     @Test fun refusal_throwsRefused() = runTest {
         ok("refusal.json")
-        expect<AiError.Refused> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.Refused> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
     }
 
     @Test fun noToolCall_retriesOnceThenNoAnswer() = runTest {
         repeat(3) { ok("end_turn_sem_tool.json") }
-        expect<AiError.NoAnswer> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.NoAnswer> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
         assertEquals(2, server.requestCount)
     }
 
     @Test fun http401_throwsInvalidKey() = runTest {
         status(401, "error_401.json")
-        expect<AiError.InvalidKey> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.InvalidKey> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
     }
 
     @Test fun http429_throwsRateLimited() = runTest {
         status(429, "error_429.json")
-        expect<AiError.RateLimited> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.RateLimited> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
     }
 
     @Test fun lowCredits_throwsNoCredits() = runTest {
         status(400, "error_400_credits.json")
-        expect<AiError.NoCredits> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.NoCredits> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
     }
 
     @Test fun noKey_throwsNoKey() = runTest {
         key = null
-        expect<AiError.NoKey> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.NoKey> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
         assertEquals(0, server.requestCount)
     }
 
     @Test fun network_throwsNetwork() = runTest {
         server.close()
-        expect<AiError.Network> { assistant().fill(filme, Subcategory.FILME, "") }
+        expect<AiError.Network> { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
     }
 
     @Test fun findCovers_parsesCovers() = runTest {
@@ -166,7 +166,7 @@ class ClaudeAssistantTest {
 
     @Test fun statusField_listsAllowedValues() = runTest {
         ok("tool_use_midia.json")
-        assistant().fill(filme, Subcategory.FILME, "")
+        assistant().fill(filme, Subcategory.FILME, "", emptyList())
         val b = body()
         assertTrue(b, "Quero ver" in b && "Em andamento" in b && "Abandonado" in b)
     }
@@ -176,7 +176,7 @@ class ClaudeAssistantTest {
             MockResponse.Builder().code(200).addHeader("Content-Type", "application/json")
                 .body(fixture("tool_use_midia.json")).headersDelay(8, TimeUnit.SECONDS).build(),
         )
-        val job = launch(Dispatchers.Default) { assistant().fill(filme, Subcategory.FILME, "") }
+        val job = launch(Dispatchers.Default) { assistant().fill(filme, Subcategory.FILME, "", emptyList()) }
         assertNotNull("o pedido não chegou", server.takeRequest(5, TimeUnit.SECONDS))
         val start = System.nanoTime()
         withTimeout(4_000) { job.cancelAndJoin() }
@@ -194,7 +194,7 @@ class ClaudeAssistantTest {
                 AnthropicOkHttpClient.builder().apiKey(k).baseUrl(server.url("/").toString()).maxRetries(0).addInterceptor(canceller).build()
             },
         )
-        expect<AiError.Network> { a.fill(filme, Subcategory.FILME, "") }
+        expect<AiError.Network> { a.fill(filme, Subcategory.FILME, "", emptyList()) }
         assertEquals(0, server.requestCount)
     }
 
@@ -224,5 +224,16 @@ class ClaudeAssistantTest {
     @Test fun caption_withoutPhotoNorInstruction_failsWithoutRequest() = runTest {
         expect<AiError.MissingCaptionInput> { assistant().caption(CaptionRequest(ana, null, "  ", emptyList())) }
         assertEquals(0, server.requestCount)
+    }
+
+    @Test fun owner_fill_usesOwnerFieldsRules_andMentionTitles() = runTest {
+        ok("tool_use_pessoa.json")
+        val owner = Article(category = Category.PESSOA, title = "Paulo", isOwner = true)
+        assistant().fill(owner, null, "gosto de Zelda e da Ana", listOf("Ana Souza", "Zelda"))
+        val b = body()
+        assertTrue(b, "\"qualidades\"" in b && "\"jogos_favoritos\"" in b && "\"anotacoes\"" in b)
+        assertFalse(b, "\"relacao\"" in b)
+        assertTrue(b, "página do próprio Paulin" in b && "@[Zelda]" in b)
+        assertFalse(b, "web_search" in b)
     }
 }

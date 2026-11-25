@@ -64,11 +64,18 @@ sealed class AiError(message: String) : Exception(message) {
 }
 
 fun interface AiFiller {
-    suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult
+    /** `mentionTitles`: artigos que a IA pode citar com @[Título] nos textos. */
+    suspend fun fill(article: Article, sub: Subcategory?, notes: String, mentionTitles: List<String>): AiFillResult
 }
 
 fun interface AiCaptioner {
     suspend fun caption(request: CaptionRequest): AiCaptionResult
+}
+
+/** Apresentação de um grupo (IFTM, UFU…): fotos largas do lugar e descrição breve, com busca na web. */
+interface AiGroupWriter {
+    suspend fun findPlacePhotos(group: String, instruction: String): AiCoverResult
+    suspend fun describeGroup(group: String, instruction: String, mentionTitles: List<String>): AiCaptionResult
 }
 
 fun interface AiCoverFinder {
@@ -81,13 +88,13 @@ class ClaudeAssistant(
     private val clientFactory: (key: String, canceller: CallCanceller) -> AnthropicClient = { key, canceller ->
         AnthropicOkHttpClient.builder().apiKey(key).addInterceptor(canceller).build()
     },
-) : AiFiller, AiCoverFinder, AiCaptioner {
+) : AiFiller, AiCoverFinder, AiCaptioner, AiGroupWriter {
 
-    override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult {
+    override suspend fun fill(article: Article, sub: Subcategory?, notes: String, mentionTitles: List<String>): AiFillResult {
         val s = settings()
         val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
         if (article.category == Category.PESSOA && notes.isBlank()) throw AiError.MissingNotes()
-        val fields = AiFields.forArticle(article.category, sub)
+        val fields = AiFields.forArticle(article, sub)
         val tool = stringsTool(
             name = FILL_TOOL,
             description = "Devolve os valores propostos para os campos da página (null quando não houver).",
@@ -97,8 +104,8 @@ class ClaudeAssistant(
             run(
                 client = client,
                 model = s.model,
-                system = Prompts.fill(article.category, fields),
-                user = BetaMessageContentParam.ofString(Prompts.fillUser(article, sub, notes, fields)),
+                system = Prompts.fill(article.category, fields, owner = article.isOwner),
+                user = BetaMessageContentParam.ofString(Prompts.fillUser(article, sub, notes, fields, mentionTitles)),
                 tool = tool,
                 webSearch = article.category != Category.PESSOA,
             )
@@ -123,18 +130,7 @@ class ClaudeAssistant(
                 webSearch = true,
             )
         }
-        val covers = (input["capas"] as? List<*>).orEmpty().mapNotNull { item ->
-            val m = item as? Map<*, *> ?: return@mapNotNull null
-            val url = (m["url_imagem"] as? String)?.trim()?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
-            CoverResult(
-                imageUrl = url,
-                title = (m["titulo"] as? String)?.trim().orEmpty().ifEmpty { title },
-                year = (m["ano"] as? String)?.trim()?.ifEmpty { null },
-                originalTitle = null,
-                creator = null,
-                source = AI_SOURCE,
-            )
-        }.take(6)
+        val covers = parseCovers(input, title)
         return AiCoverResult(covers, cost)
     }
 
@@ -168,6 +164,40 @@ class ClaudeAssistant(
         val caption = (input["legenda"] as? String)?.trim().orEmpty()
         if (caption.isEmpty()) throw AiError.NoAnswer()
         return AiCaptionResult(caption, cost)
+    }
+
+    override suspend fun findPlacePhotos(group: String, instruction: String): AiCoverResult {
+        val s = settings()
+        val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
+        val (input, cost) = cancellable(key) { client ->
+            run(
+                client = client,
+                model = s.model,
+                system = Prompts.placePhotos(),
+                user = BetaMessageContentParam.ofString(Prompts.groupUser(group, instruction, emptyList())),
+                tool = coversTool(),
+                webSearch = true,
+            )
+        }
+        return AiCoverResult(parseCovers(input, group), cost)
+    }
+
+    override suspend fun describeGroup(group: String, instruction: String, mentionTitles: List<String>): AiCaptionResult {
+        val s = settings()
+        val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
+        val (input, cost) = cancellable(key) { client ->
+            run(
+                client = client,
+                model = s.model,
+                system = Prompts.groupDescription(),
+                user = BetaMessageContentParam.ofString(Prompts.groupUser(group, instruction, mentionTitles)),
+                tool = stringsTool(DESCRIBE_TOOL, "Devolve a descrição breve do lugar.", mapOf("descricao" to "Descrição breve do lugar, de 2 a 4 frases")),
+                webSearch = true,
+            )
+        }
+        val text = (input["descricao"] as? String)?.trim().orEmpty()
+        if (text.isEmpty()) throw AiError.NoAnswer()
+        return AiCaptionResult(text, cost)
     }
 
     /**
@@ -286,6 +316,20 @@ class ClaudeAssistant(
         throw AiError.Network()
     }
 
+    private fun parseCovers(input: Map<String, Any?>, fallbackTitle: String): List<CoverResult> =
+        (input["capas"] as? List<*>).orEmpty().mapNotNull { item ->
+            val m = item as? Map<*, *> ?: return@mapNotNull null
+            val url = (m["url_imagem"] as? String)?.trim()?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+            CoverResult(
+                imageUrl = url,
+                title = (m["titulo"] as? String)?.trim().orEmpty().ifEmpty { fallbackTitle },
+                year = (m["ano"] as? String)?.trim()?.ifEmpty { null },
+                originalTitle = null,
+                creator = null,
+                source = AI_SOURCE,
+            )
+        }.distinctBy { it.imageUrl }.take(6)
+
     private fun stringsTool(name: String, description: String, fields: Map<String, String>): BetaTool {
         val nullableString = { label: String ->
             JsonValue.from(mapOf("anyOf" to listOf(mapOf("type" to "string"), mapOf("type" to "null")), "description" to label))
@@ -342,6 +386,7 @@ class ClaudeAssistant(
         const val FILL_TOOL = "preencher_campos"
         const val COVERS_TOOL = "propor_capas"
         const val CAPTION_TOOL = "propor_legenda"
+        const val DESCRIBE_TOOL = "propor_descricao"
         const val AI_SOURCE = "IA"
         const val FALLBACK_BETA = "server-side-fallback-2026-07-01"
         private const val MAX_TOKENS = 16_000L

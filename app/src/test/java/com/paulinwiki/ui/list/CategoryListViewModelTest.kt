@@ -110,4 +110,38 @@ class CategoryListViewModelTest {
         val vm = CategoryListViewModel(repo, Category.MIDIA, Subcategory.JOGO, initialGenre = "Tiro")
         assertEquals(listOf("Doom"), vm.titles(1))
     }
+
+    @Test fun favoritesFilter_worksWithSub() = runTest {
+        val ana = person("Ana", Subcategory.IFTM)
+        person("Bia", Subcategory.IFTM)
+        val caio = person("Caio", Subcategory.UFU)
+        repo.setFavorite(ana, true)
+        repo.setFavorite(caio, true)
+        val vm = CategoryListViewModel(repo, Category.PESSOA, null)
+        vm.setFavoritesOnly(true)
+        assertEquals(listOf("Ana", "Caio"), vm.state.first { it.favoritesOnly && it.items.size == 2 }.items.map { it.title })
+        vm.selectSub(Subcategory.IFTM)
+        assertEquals(listOf("Ana"), vm.state.first { it.sub == Subcategory.IFTM && it.items.size == 1 }.items.map { it.title })
+    }
+
+    @Test fun ownerPage_isNotInTheGrid_butInTheState() = runTest {
+        person("Ana", Subcategory.IFTM)
+        val owner = repo.save(ArticleDraft(Article(category = Category.PESSOA, title = "Paulo", isOwner = true), emptySet(), emptyList(), emptyList()))
+        val vm = CategoryListViewModel(repo, Category.PESSOA, null)
+        val s = vm.state.first { it.items.isNotEmpty() && it.owner != null }
+        assertEquals(listOf("Ana"), s.items.map { it.title })
+        assertEquals(owner, s.owner!!.id)
+        assertEquals(null, CategoryListViewModel(repo, Category.MIDIA, null).state.first { it.loaded }.owner)
+    }
+
+    @Test fun groupIntro_onlyForGroupsWithIntro() = runTest {
+        repo.saveGroupIntro(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, null, "Instituto"))
+        val vm = CategoryListViewModel(repo, Category.PESSOA, Subcategory.IFTM)
+        assertEquals("Instituto", vm.state.first { it.intro != null }.intro!!.description)
+        assertEquals(true, vm.state.value.introAvailable)
+        vm.selectSub(Subcategory.FAMILIA)
+        val f = vm.state.first { it.sub == Subcategory.FAMILIA }
+        assertEquals(false, f.introAvailable)
+        assertEquals(null, f.intro)
+    }
 }

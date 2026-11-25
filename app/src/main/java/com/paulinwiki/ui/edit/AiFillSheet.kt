@@ -49,7 +49,11 @@ fun AiFillSheet(editVm: EditArticleViewModel, onDismiss: () -> Unit) {
             state = state,
             category = draft.article.category,
             onNotes = vm::setNotes,
-            onRun = { vm.run(editVm.ui.draft.article, editVm.ui.draft.subcategories.firstOrNull()) },
+            onRun = {
+                val d = editVm.ui.draft
+                val titles = editVm.allArticles.value.filter { it.id != d.article.id }.map { it.title }.filter { it.isNotBlank() }.sorted()
+                vm.run(d.article, d.subcategories.firstOrNull(), titles)
+            },
             onToggle = vm::toggle,
             onReplaceFilled = vm::setReplaceFilled,
             onApply = { editVm.update { vm.applyTo(it) }; onDismiss() },

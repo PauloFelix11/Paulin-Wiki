@@ -38,7 +38,7 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
         _state.value = AiFillState.Input(text)
     }
 
-    fun run(article: Article, sub: Subcategory?) {
+    fun run(article: Article, sub: Subcategory?, mentionTitles: List<String> = emptyList()) {
         if (_state.value is AiFillState.Loading) return
         if (article.category == Category.PESSOA && notes.isBlank()) {
             _state.value = AiFillState.Input(notes, AiError.MissingNotes().message)
@@ -47,8 +47,8 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
         _state.value = AiFillState.Loading
         job = viewModelScope.launch {
             val next = try {
-                val result = filler.fill(article, sub, notes)
-                val items = AiFields.forArticle(article.category, sub).mapNotNull { f ->
+                val result = filler.fill(article, sub, notes, mentionTitles)
+                val items = AiFields.forArticle(article, sub).mapNotNull { f ->
                     val proposed = result.values[f.key]?.trim().orEmpty()
                     val current = f.get(article)
                     when {

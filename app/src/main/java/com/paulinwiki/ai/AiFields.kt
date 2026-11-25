@@ -4,6 +4,7 @@ import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.MediaLabels
 import com.paulinwiki.domain.MediaStatus
+import com.paulinwiki.domain.OwnerFields
 import com.paulinwiki.domain.Rating
 import com.paulinwiki.domain.Subcategory
 
@@ -36,6 +37,23 @@ object AiFields {
         { a, v -> Rating.parse(v)?.let { a.copy(ratingTenths = it) } ?: a },
         hint = "Nota de 0 a 10 com no máximo uma casa decimal, só o número (ex.: 8,5)",
     )
+
+    /** Campos da página de Paulo: infobox sem "relação"/"primeira aparição", textos e todos os extras. */
+    fun forOwner(): List<AiField> = listOf(
+        text("nome_completo", "Nome completo", true, { it.fullName }) { a, v -> a.copy(fullName = v) },
+        text("apelidos", "Apelido(s)", true, { it.nicknames }) { a, v -> a.copy(nicknames = v) },
+        text("aniversario", "Aniversário (dd/mm/aaaa ou dd/mm)", true, { it.birthday }) { a, v -> a.copy(birthday = v) },
+        text("cidade_natal", "Cidade natal", true, { it.hometown }) { a, v -> a.copy(hometown = v) },
+        text("ocupacao", "Ocupação", true, { it.occupation }) { a, v -> a.copy(occupation = v) },
+        text("descricao", "Quem eu sou", true, { it.description }) { a, v -> a.copy(description = v) },
+    ) + OwnerFields.all.map { f ->
+        val label = if (f.sub != null) "${f.label} favoritos" else f.label
+        text(f.key, label, true, { it.extras[f.key].orEmpty() }) { a, v -> a.copy(extras = a.extras + (f.key to v)) }
+    } + text("curiosidades", "Curiosidades (uma por linha)", true, { it.trivia }) { a, v -> a.copy(trivia = v) }
+
+    /** Os campos certos para o artigo (a página de Paulo tem os seus). */
+    fun forArticle(article: Article, sub: Subcategory? = null): List<AiField> =
+        if (article.isOwner) forOwner() else forArticle(article.category, sub)
 
     fun forArticle(category: Category, sub: Subcategory?): List<AiField> = when (category) {
         Category.PESSOA -> listOf(

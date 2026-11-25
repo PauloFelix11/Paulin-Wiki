@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.edit
 
+import com.paulinwiki.domain.ArticleSummary
+import com.paulinwiki.domain.OwnerFields
 import androidx.compose.ui.platform.testTag
 import com.paulinwiki.domain.Birthday
 import androidx.compose.ui.text.input.TextFieldValue
@@ -93,10 +95,11 @@ fun EditRouteScreen(
     aiSheet: (@Composable (vm: EditArticleViewModel, onDismiss: () -> Unit) -> Unit)? = null,
     onOpenSettings: () -> Unit = {},
     captionSheet: (@Composable (vm: EditArticleViewModel, path: String, index: Int, onDismiss: () -> Unit) -> Unit)? = null,
+    owner: Boolean = false,
 ) {
     val container = appContainer()
-    val vm = viewModel(key = "edit-$id-${category?.name}-${initialSub?.name}") {
-        EditArticleViewModel(container.repository, container.images, id, category, initialSub, createSavedStateHandle())
+    val vm = viewModel(key = "edit-$id-${category?.name}-${initialSub?.name}-$owner") {
+        EditArticleViewModel(container.repository, container.images, id, category, initialSub, createSavedStateHandle(), owner = owner)
     }
     var showCover by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
@@ -155,6 +158,20 @@ private fun Field(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Autoavaliação e favoritos da página de Paulo: todos com @menções. */
+@Composable
+private fun OwnerTextFields(a: Article, articles: List<ArticleSummary>, onChange: (String, String) -> Unit) {
+    SectionTitle("Autoavaliação")
+    OwnerFields.selfAssessment.forEach { f ->
+        MentionField(f.label, a.extras[f.key].orEmpty(), { onChange(f.key, it) }, articles, a.id)
+    }
+    SectionTitle("Favoritos")
+    MentionField(OwnerFields.favoritePeople.label, a.extras[OwnerFields.favoritePeople.key].orEmpty(), { onChange(OwnerFields.favoritePeople.key, it) }, articles, a.id)
+    OwnerFields.favoriteMedia.forEach { f ->
+        MentionField("${f.label} favoritos", a.extras[f.key].orEmpty(), { onChange(f.key, it) }, articles, a.id, minLines = 2, showHint = false)
+    }
 }
 
 /**
@@ -276,16 +293,18 @@ fun EditArticleScreen(
                 ArcadeOutlinedButton(onClick = onAiFill, modifier = Modifier.fillMaxWidth()) { Text("✨ Preencher com IA") }
             }
 
-            Text(
-                if (category == Category.PESSOA) "Grupos" else "Tipo",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Subcategory.of(category).forEach { s ->
-                    WikiChip(s in state.draft.subcategories, s.label) { vm.toggleSub(s) }
+            if (!a.isOwner) {
+                Text(
+                    if (category == Category.PESSOA) "Grupos" else "Tipo",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Subcategory.of(category).forEach { s ->
+                        WikiChip(s in state.draft.subcategories, s.label) { vm.toggleSub(s) }
+                    }
                 }
+                state.errors["subcategories"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
-            state.errors["subcategories"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
             // Imagem principal
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -317,8 +336,10 @@ fun EditArticleScreen(
                     BirthdayField(a.birthday, { v -> update { it.copy(birthday = v) } }, error = state.errors["birthday"])
                     Field("Cidade natal", a.hometown, { v -> update { it.copy(hometown = v) } })
                     Field("Ocupação", a.occupation, { v -> update { it.copy(occupation = v) } })
-                    Field("Relação comigo", a.relationship, { v -> update { it.copy(relationship = v) } }, placeholder = "amigo, prima, colega…")
-                    Field("Primeira aparição", a.firstAppearance, { v -> update { it.copy(firstAppearance = v) } }, hint = "Quando e onde vocês se conheceram", singleLine = false)
+                    if (!a.isOwner) {
+                        Field("Relação comigo", a.relationship, { v -> update { it.copy(relationship = v) } }, placeholder = "amigo, prima, colega…")
+                        Field("Primeira aparição", a.firstAppearance, { v -> update { it.copy(firstAppearance = v) } }, hint = "Quando e onde vocês se conheceram", singleLine = false)
+                    }
                 }
                 Category.LUGAR -> {
                     SectionTitle("Informações")
@@ -358,6 +379,14 @@ fun EditArticleScreen(
                 }
             }
 
+            if (a.isOwner) {
+                SectionTitle("Quem eu sou")
+                MentionField("Quem eu sou", a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id)
+                OwnerTextFields(a, allArticles) { key, v -> update { it.copy(extras = it.extras + (key to v)) } }
+                SectionTitle("Anotações e curiosidades")
+                MentionField(OwnerFields.notes.label, a.extras[OwnerFields.notes.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (OwnerFields.notes.key to v)) } }, allArticles, a.id)
+                MentionField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, allArticles, a.id, hint = "Uma curiosidade por linha")
+            } else {
             SectionTitle("Texto")
             if (category != Category.MIDIA || MediaLabels.hasSynopsis(sub)) {
                 MentionField(
@@ -371,6 +400,7 @@ fun EditArticleScreen(
             }
             MentionField("Sentimentos", a.feelings, { v -> update { it.copy(feelings = v) } }, allArticles, a.id)
             MentionField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, allArticles, a.id, hint = "Uma curiosidade por linha")
+            }
 
             if (category == Category.MIDIA && sub != null) {
                 SectionTitle("Minha experiência")

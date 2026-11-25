@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.list
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -95,5 +97,47 @@ class CategoryListScreenshotTest {
         compose.capture("list_album_genres")
         compose.chip("Rock").performClick()
         assertEquals("Rock", picked)
+    }
+
+    @Test fun people_ownerCard_favoritesChip_andGroupIntro() {
+        installSyncImageLoader(app)
+        val base = state(Category.PESSOA, SortOrder.AZ)
+        val owner = com.paulinwiki.domain.ArticleSummary(99, Category.PESSOA, "Paulo", null, emptyList(), null, "", 0, isOwner = true)
+        var s by androidx.compose.runtime.mutableStateOf(base.copy(owner = owner))
+        var openedOwner: Long? = -1
+        var favs: Boolean? = null
+        var edit: Subcategory? = null
+        compose.setContent {
+            PaulinWikiTheme {
+                CategoryListScreen(
+                    s, onSelectSub = {}, onSort = {}, onOpen = {}, onCreate = {},
+                    onFavoritesOnly = { favs = it }, onOpenOwner = { openedOwner = it }, onEditIntro = { edit = it },
+                )
+            }
+        }
+        compose.onNodeWithText("★ SUA PÁGINA").assertExists()
+        compose.capture("list_people_owner")
+        compose.onNodeWithText("Paulo").performClick()
+        assertEquals(99L, openedOwner)
+        compose.chip("★ Favoritos").performClick()
+        assertEquals(true, favs)
+
+        s = base.copy(sub = Subcategory.IFTM, introAvailable = true, intro = com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, null, "Instituto federal em Uberaba."))
+        compose.onNodeWithText("Instituto federal em Uberaba.").assertExists()
+        compose.onNodeWithText("★ SUA PÁGINA").assertDoesNotExist()
+        compose.capture("list_iftm_intro")
+        compose.onNodeWithText("Editar apresentação").performClick()
+        assertEquals(Subcategory.IFTM, edit)
+    }
+
+    @Test fun people_withoutOwner_invitesToCreate() {
+        var opened: Long? = -1
+        compose.setContent {
+            PaulinWikiTheme {
+                CategoryListScreen(state(Category.PESSOA, SortOrder.AZ), onSelectSub = {}, onSort = {}, onOpen = {}, onCreate = {}, onOpenOwner = { opened = it })
+            }
+        }
+        compose.onNodeWithText("Criar sua página").performClick()
+        assertEquals(null, opened)
     }
 }

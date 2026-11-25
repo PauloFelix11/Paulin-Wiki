@@ -64,6 +64,12 @@ data class Article(
     val tmdbId: Long? = null,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    /** Marcado com ★ (filtro "Favoritos"). */
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    /** A página do próprio Paulo (só uma). */
+    @ColumnInfo(defaultValue = "0") val isOwner: Boolean = false,
+    /** Campos extras por chave (página de Paulo: autoavaliação, favoritos, anotações). */
+    @ColumnInfo(defaultValue = "{}") val extras: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -104,3 +110,13 @@ data class GalleryImage(
     ],
 )
 data class ArticleLink(val fromId: Long, val toId: Long, val kind: LinkKind)
+
+/** Apresentação de um grupo de pessoas (IFTM, UFU, Obramax, Band): foto larga e descrição breve. */
+@Serializable
+@Entity(tableName = "group_intros")
+data class GroupIntro(
+    @PrimaryKey val subcategory: Subcategory,
+    val imagePath: String? = null,
+    @ColumnInfo(defaultValue = "") val description: String = "",
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
+)

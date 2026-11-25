@@ -3,6 +3,7 @@ package com.paulinwiki.ui.article
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
@@ -41,12 +42,15 @@ class ArticleScreenshotTest {
 
     @Before fun setUp() = installSyncImageLoader(app)
 
-    private fun render(pick: (SampleData.Ids) -> Long) {
+    private val favorites = mutableListOf<Boolean>()
+
+    private fun render(pick: (SampleData.Ids) -> Long, extra: suspend (com.paulinwiki.data.WikiRepository, SampleData.Ids) -> Long? = { _, _ -> null }) {
         val state = runBlocking {
             val db = inMemoryDb()
             val repo = testRepository(db, app.filesDir)
             ids = SampleData.seed(repo, app.filesDir)
-            articleStateFlow(repo, pick(ids)).first { it != null }!!.also { db.close() }
+            val id = extra(repo, ids) ?: pick(ids)
+            articleStateFlow(repo, id).first { it != null }!!.also { db.close() }
         }
         compose.setContent {
             PaulinWikiTheme { Surface {
@@ -54,6 +58,7 @@ class ArticleScreenshotTest {
                     state = state, today = today, onBack = {}, onEdit = {}, onDelete = {},
                     onOpenArticle = { opened += it }, onOpenCategory = { _, _ -> }, onOpenUrl = { urls += it },
                     onOpenGenre = { _, g -> genres += g },
+                    onToggleFavorite = { favorites += it },
                 )
             } }
         }
@@ -132,5 +137,42 @@ class ArticleScreenshotTest {
         render({ it.ana })
         compose.onNodeWithTag("article_list").performScrollToNode(hasText("Formatura do IFTM"))
         compose.onNodeWithText("Festa junina de 2018 em Uberaba").assertExists()
+    }
+
+    @Test fun star_togglesFavorite() {
+        render({ it.ana })
+        compose.onNodeWithContentDescription("Favoritar").performClick()
+        assertEquals(listOf(true), favorites)
+    }
+
+    @Test fun ownerPage_hasItsOwnSections() {
+        render({ it.ana }, extra = { repo, ids ->
+            repo.setFavorite(ids.filme, true)
+            repo.save(
+                com.paulinwiki.data.ArticleDraft(
+                    com.paulinwiki.data.db.Article(
+                        category = com.paulinwiki.domain.Category.PESSOA, title = "Paulo", isOwner = true,
+                        nicknames = "Paulin", description = "Um cara curioso de Uberaba.",
+                        extras = mapOf(
+                            "qualidades" to "Paciente e criativo",
+                            "pontos_a_melhorar" to "Dormir mais cedo",
+                            "pessoas_favoritas" to "@[Ana Souza], desde o IFTM",
+                            "filmes_favoritos" to "Cidade de Deus e Interestelar",
+                            "anotacoes" to "Lembrar de atualizar a galeria.",
+                        ),
+                    ),
+                    emptySet(), emptyList(), emptyList(),
+                ),
+            )
+        })
+        compose.onNodeWithText("Autoavaliação").assertExists()
+        compose.onNodeWithText("Pontos a melhorar").assertExists()
+        compose.onNodeWithText("Relação comigo").assertDoesNotExist()
+        compose.capture("article_owner")
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Mídias favoritas"))
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("★ Cidade de Deus"))
+        compose.onNodeWithText("★ Cidade de Deus").performClick()
+        assertEquals(listOf(ids.filme), opened)
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Ana Souza, desde o IFTM"))
     }
 }

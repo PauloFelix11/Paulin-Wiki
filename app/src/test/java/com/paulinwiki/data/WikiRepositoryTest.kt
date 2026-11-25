@@ -226,4 +226,43 @@ class WikiRepositoryTest {
         repo.save(d.copy(article = d.article.copy(title = "Ana Souza")))
         assertEquals(mapOf("images/v.jpg" to "Com @[Ana Souza] na praia"), repo.loadDraft(trip)!!.captions)
     }
+
+    @Test fun favorite_toggle_doesNotTouchUpdatedAt() = runTest {
+        val id = repo.save(person("Ana", Subcategory.IFTM))
+        now = 9_999L
+        repo.setFavorite(id, true)
+        val s = repo.observeAll().first().single()
+        assertTrue(s.favorite)
+        assertEquals(1_000L, s.updatedAt)
+        repo.setFavorite(id, false)
+        assertEquals(false, repo.observeAll().first().single().favorite)
+    }
+
+    @Test fun owner_isUnique_andExtrasMentionsAreLinked() = runTest {
+        val ana = repo.save(person("Ana", Subcategory.IFTM))
+        val owner = repo.save(ArticleDraft(Article(category = Category.PESSOA, title = "Paulo", isOwner = true, extras = mapOf("pessoas_favoritas" to "@[Ana], claro")), emptySet(), emptyList(), emptyList()))
+        assertEquals(owner, repo.ownerId())
+        assertEquals(listOf(ana), repo.observeMentionTargets(owner).first().map { it.id })
+        val d = repo.loadDraft(ana)!!
+        repo.save(d.copy(article = d.article.copy(title = "Ana Souza")))
+        assertEquals("@[Ana Souza], claro", repo.loadDraft(owner)!!.article.extras["pessoas_favoritas"])
+    }
+
+    @Test fun groupIntro_saveReplaceImage_andDescriptionMentions() = runTest {
+        repo.saveGroupIntro(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, "images/old.jpg", "Campus"))
+        repo.saveGroupIntro(com.paulinwiki.data.db.GroupIntro(Subcategory.IFTM, "images/new.jpg", "Campus de Uberaba"))
+        val intro = repo.observeGroupIntro(Subcategory.IFTM).first()!!
+        assertEquals("images/new.jpg", intro.imagePath)
+        assertEquals("Campus de Uberaba", intro.description)
+        assertEquals(1_000L, intro.updatedAt)
+        assertTrue("images/old.jpg" in deleter.deleted)
+        assertNull(repo.observeGroupIntro(Subcategory.UFU).first())
+    }
+
+    @Test fun deletingAPage_neverDeletesTheGroupIntroImage() = runTest {
+        repo.saveGroupIntro(com.paulinwiki.data.db.GroupIntro(Subcategory.UFU, "images/ufu.jpg", ""))
+        val id = repo.save(person("Bia", Subcategory.UFU))
+        repo.delete(id)
+        assertEquals(false, "images/ufu.jpg" in deleter.deleted)
+    }
 }

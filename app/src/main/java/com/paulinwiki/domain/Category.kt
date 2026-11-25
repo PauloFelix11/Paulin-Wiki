@@ -29,6 +29,9 @@ enum class Subcategory(val category: Category, val label: String) {
     ALBUM(Category.MIDIA, "Álbuns musicais"),
     LIVRO(Category.MIDIA, "Livros");
 
+    /** Grupos com apresentação (foto larga do lugar e descrição breve) no topo da lista. */
+    val hasIntro: Boolean get() = this == IFTM || this == UFU || this == OBRAMAX || this == BAND
+
     companion object {
         fun of(category: Category): List<Subcategory> = entries.filter { it.category == category }
     }

@@ -17,6 +17,7 @@ import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Birthday
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Genres
+import com.paulinwiki.domain.OwnerFields
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.isHttpUrl
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,11 +65,17 @@ class EditArticleViewModel(
     category: Category?,
     initialSub: Subcategory?,
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    /** Nova página de Paulo (a página especial em Pessoas). */
+    owner: Boolean = false,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         EditState(
             ArticleDraft(
-                Article(category = category ?: Category.PESSOA, title = ""),
+                if (owner) {
+                    Article(category = Category.PESSOA, title = OwnerFields.DEFAULT_TITLE, isOwner = true)
+                } else {
+                    Article(category = category ?: Category.PESSOA, title = "")
+                },
                 setOfNotNull(initialSub),
                 emptyList(),
                 emptyList(),
@@ -261,7 +268,7 @@ class EditArticleViewModel(
         val a = s.draft.article
         val errors = mutableMapOf<String, String>()
         if (a.title.isBlank()) errors["title"] = "Dê um título à página"
-        if (s.draft.subcategories.isEmpty()) {
+        if (s.draft.subcategories.isEmpty() && !a.isOwner) {
             errors["subcategories"] = if (a.category.multipleSubcategories) "Escolha pelo menos um grupo" else "Escolha o tipo"
         }
         if (!Birthday.isValid(a.birthday)) errors["birthday"] = "Use dd/mm/aaaa ou dd/mm"

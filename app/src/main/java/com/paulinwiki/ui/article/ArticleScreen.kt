@@ -1,5 +1,12 @@
 package com.paulinwiki.ui.article
 
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.paulinwiki.domain.OwnerField
+import com.paulinwiki.domain.OwnerFields
+import com.paulinwiki.ui.components.StarBorderWiki
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,6 +116,7 @@ fun ArticleRouteScreen(
             onOpenCategory = onOpenCategory,
             onOpenGenre = onOpenGenre,
             onOpenUrl = { openExternal(context, it) },
+            onToggleFavorite = vm::setFavorite,
         )
     }
 }
@@ -124,6 +132,7 @@ fun ArticleScreen(
     onOpenCategory: (Category, Subcategory?) -> Unit,
     onOpenUrl: (String) -> Unit,
     onOpenGenre: (Subcategory, String) -> Unit = { _, _ -> },
+    onToggleFavorite: (Boolean) -> Unit = {},
 ) {
     val a = state.full.article
     val subs = state.full.subcategoryList
@@ -159,6 +168,13 @@ fun ArticleScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).clickable { onOpenCategory(a.category, null) },
                     )
+                    IconButton(onClick = { onToggleFavorite(!a.favorite) }) {
+                        Icon(
+                            if (a.favorite) Icons.Filled.Star else Icons.Outlined.StarBorderWiki,
+                            contentDescription = if (a.favorite) "Remover dos favoritos" else "Favoritar",
+                            tint = if (a.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Editar") }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
@@ -230,6 +246,11 @@ fun ArticleScreen(
                     Sections.EXPERIENCIA -> MediaExperience(a, sub, state.linkedPeople, onOpenArticle)
                     Sections.SAIBA_MAIS -> MoreInfoLinks(a, sub, onOpenUrl)
                     Sections.MENCIONADO_EM -> ArticleLinkList(state.mentionedIn, onOpenArticle)
+                    Sections.QUEM_EU_SOU -> BodyText(a.description)
+                    Sections.AUTOAVALIACAO -> OwnerTexts(a, OwnerFields.selfAssessment)
+                    Sections.PESSOAS_FAVORITAS -> BodyText(a.extras[OwnerFields.favoritePeople.key].orEmpty())
+                    Sections.MIDIAS_FAVORITAS -> OwnerFavoriteMedia(a, state.favoriteMedia, onOpenArticle)
+                    Sections.ANOTACOES -> BodyText(a.extras[OwnerFields.notes.key].orEmpty())
                 }
             }
         }
@@ -254,6 +275,46 @@ fun ArticleScreen(
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Apagar") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+@Composable
+private fun OwnerTexts(a: com.paulinwiki.data.db.Article, fields: List<OwnerField>) {
+    Column {
+        fields.filter { !a.extras[it.key].isNullOrBlank() }.forEach { f ->
+            SubHeading(f.label)
+            BodyText(a.extras[f.key].orEmpty())
+        }
+    }
+}
+
+/** Para cada tipo: o texto de Paulo e os artigos daquele tipo marcados com ★. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OwnerFavoriteMedia(
+    a: com.paulinwiki.data.db.Article,
+    starred: Map<Subcategory, List<ArticleSummary>>,
+    onOpenArticle: (Long) -> Unit,
+) {
+    Column {
+        OwnerFields.favoriteMedia.forEach { f ->
+            val text = a.extras[f.key].orEmpty()
+            val marked = f.sub?.let { starred[it] }.orEmpty()
+            if (text.isNotBlank() || marked.isNotEmpty()) {
+                SubHeading(f.label)
+                if (text.isNotBlank()) BodyText(text)
+                if (marked.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        marked.forEach { m ->
+                            AssistChip(
+                                onClick = { onOpenArticle(m.id) },
+                                label = { Text("★ ${m.title}") },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

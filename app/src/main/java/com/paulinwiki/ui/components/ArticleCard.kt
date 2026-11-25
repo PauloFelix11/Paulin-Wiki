@@ -1,5 +1,11 @@
 package com.paulinwiki.ui.components
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +47,16 @@ fun ArticleCard(summary: ArticleSummary, onClick: () -> Unit, modifier: Modifier
             )
             summary.ratingTenths?.let {
                 RatingBadge(it, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            }
+            if (summary.favorite) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = "Favorito",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.75f), CutCornerShape(4.dp))
+                        .padding(2.dp).size(18.dp),
+                )
             }
         }
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {

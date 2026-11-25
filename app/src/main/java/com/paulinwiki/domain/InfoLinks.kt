@@ -55,6 +55,10 @@ object InfoLinks {
         }
     }
 
+    /** Fotos do lugar de um grupo (ex.: "IFTM campus Uberaba"). */
+    fun groupImageSearch(group: String, extra: String): String =
+        "https://www.google.com/search?tbm=isch&q=" + enc("$group ${extra.trim().ifEmpty { "fachada" }}")
+
     fun imageSearch(s: Subcategory, title: String): String {
         val suffix = when (s) {
             Subcategory.FILME -> "poster"

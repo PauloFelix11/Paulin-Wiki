@@ -27,7 +27,7 @@ class AiFillViewModelTest {
     )
 
     private fun vm(values: Map<String, String>, cost: Double = 0.0003) =
-        AiFillViewModel { _, _, _ -> AiFillResult(values, cost) }
+        AiFillViewModel { _, _, _, _ -> AiFillResult(values, cost) }
 
     private suspend fun AiFillViewModel.preview() = state.first { it is AiFillState.Preview } as AiFillState.Preview
 
@@ -74,14 +74,14 @@ class AiFillViewModelTest {
     }
 
     @Test fun error_keepsNotes() = runTest {
-        val v = AiFillViewModel { _, _, _ -> throw AiError.Network() }
+        val v = AiFillViewModel { _, _, _, _ -> throw AiError.Network() }
         v.setNotes("minhas notas")
         v.run(ana, Subcategory.IFTM)
         assertEquals(AiFillState.Input("minhas notas", "Sem conexão com a internet"), v.state.first { it is AiFillState.Input && it.error != null })
     }
 
     @Test fun missingNotes_message_withoutCallingAi() = runTest {
-        val v = AiFillViewModel { _, _, _ -> fail("não devia chamar a IA"); error("x") }
+        val v = AiFillViewModel { _, _, _, _ -> fail("não devia chamar a IA"); error("x") }
         v.run(ana, Subcategory.IFTM)
         assertEquals("Escreva suas anotações sobre a pessoa", (v.state.value as AiFillState.Input).error)
     }
@@ -126,7 +126,7 @@ class AiFillViewModelTest {
         val gate = CompletableDeferred<AiFillResult>()
         var calls = 0
         var cancelled = false
-        override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult {
+        override suspend fun fill(article: Article, sub: Subcategory?, notes: String, mentionTitles: List<String>): AiFillResult {
             calls++
             return try { gate.await() } catch (e: CancellationException) { cancelled = true; throw e }
         }

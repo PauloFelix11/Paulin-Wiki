@@ -37,8 +37,9 @@ class BackupManager(
             subcategories = dao.allSubcategories(),
             gallery = dao.allGallery(),
             links = dao.allLinks(),
+            groupIntros = dao.allGroupIntros(),
         )
-        val images = (data.articles.mapNotNull { it.imagePath } + data.gallery.map { it.path }).distinct()
+        val images = (data.articles.mapNotNull { it.imagePath } + data.gallery.map { it.path } + data.groupIntros.mapNotNull { it.imagePath }).distinct()
         ZipOutputStream(out).use { zip ->
             zip.putNextEntry(ZipEntry(DATA_JSON))
             zip.write(json.encodeToString(BackupData.serializer(), data).toByteArray())
@@ -96,6 +97,8 @@ class BackupManager(
                         dao.insertAllSubcategories(d.subcategories)
                         dao.insertAllGallery(d.gallery)
                         dao.insertAllLinks(d.links)
+                        dao.deleteAllGroupIntros()
+                        dao.insertAllGroupIntros(d.groupIntros)
                     }
                 } catch (e: SQLiteException) {
                     removeUnreferencedImages()
@@ -110,7 +113,7 @@ class BackupManager(
 
     /** Apaga de images/ tudo o que o banco atual não usa. */
     private suspend fun removeUnreferencedImages() {
-        val used = (dao.allArticles().mapNotNull { it.imagePath } + dao.allGallery().map { it.path })
+        val used = (dao.allArticles().mapNotNull { it.imagePath } + dao.allGallery().map { it.path } + dao.allGroupIntros().mapNotNull { it.imagePath })
             .map { it.removePrefix("$IMAGES/") }.toSet()
         File(filesDir, IMAGES).listFiles()?.forEach { if (it.name !in used) it.deleteRecursively() }
     }
@@ -138,7 +141,9 @@ class BackupManager(
             d.gallery.all { it.articleId in idSet } &&
             d.links.all { it.fromId in idSet && it.toId in idSet } &&
             d.articles.all { a -> a.imagePath == null || IMAGE_ENTRY.matches(a.imagePath) } &&
-            d.gallery.all { IMAGE_ENTRY.matches(it.path) }
+            d.gallery.all { IMAGE_ENTRY.matches(it.path) } &&
+            d.groupIntros.all { g -> g.imagePath == null || IMAGE_ENTRY.matches(g.imagePath) } &&
+            d.groupIntros.map { it.subcategory }.let { it.size == it.toSet().size }
         if (!ok) throw BackupException(INVALID)
     }
 

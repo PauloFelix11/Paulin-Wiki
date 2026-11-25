@@ -38,4 +38,6 @@ fun ArticleFull.toSummary(): ArticleSummary = ArticleSummary(
     excerpt = excerptOf(Mentions.plain(article.description)),
     updatedAt = article.updatedAt,
     genres = Genres.split(article.genre),
+    favorite = article.favorite,
+    isOwner = article.isOwner,
 )

@@ -4,14 +4,16 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Article::class, ArticleSubcategory::class, GalleryImage::class, ArticleLink::class],
-    version = 2,
+    entities = [Article::class, ArticleSubcategory::class, GalleryImage::class, ArticleLink::class, GroupIntro::class],
+    version = 3,
     exportSchema = false,
 )
+@TypeConverters(Converters::class)
 abstract class WikiDatabase : RoomDatabase() {
     abstract fun articles(): ArticleDao
 
@@ -23,7 +25,21 @@ abstract class WikiDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+        /** 2 → 3: favoritos, página de Paulo (isOwner, extras) e apresentação dos grupos (1.7.0). */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE articles ADD COLUMN isOwner INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE articles ADD COLUMN extras TEXT NOT NULL DEFAULT '{}'")
+                db.execSQL(GROUP_INTROS_SQL)
+            }
+        }
+
+        private const val GROUP_INTROS_SQL =
+            "CREATE TABLE IF NOT EXISTS `group_intros` (`subcategory` TEXT NOT NULL, `imagePath` TEXT, " +
+                "`description` TEXT NOT NULL DEFAULT '', `updatedAt` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`subcategory`))"
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 
         fun create(context: Context): WikiDatabase =
             Room.databaseBuilder(context, WikiDatabase::class.java, "paulinwiki.db").addMigrations(*MIGRATIONS).build()

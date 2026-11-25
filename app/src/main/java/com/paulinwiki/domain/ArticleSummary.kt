@@ -12,4 +12,6 @@ data class ArticleSummary(
     val updatedAt: Long,
     /** Gêneros (só usados como categoria em Jogos e Álbuns). */
     val genres: List<String> = emptyList(),
+    val favorite: Boolean = false,
+    val isOwner: Boolean = false,
 )

@@ -7,6 +7,9 @@ import com.paulinwiki.data.db.ArticleFull
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.MediaLabels
+import com.paulinwiki.domain.OwnerFields
+import com.paulinwiki.domain.Subcategory
+import kotlinx.coroutines.launch
 import com.paulinwiki.ui.isHttpUrl
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +31,8 @@ data class ArticleState(
     val sections: List<String>,
     val mentionTargets: List<ArticleSummary> = emptyList(),
     val mentionedIn: List<ArticleSummary> = emptyList(),
+    /** Só na página de Paulo: mídias marcadas com ★, por tipo. */
+    val favoriteMedia: Map<Subcategory, List<ArticleSummary>> = emptyMap(),
 )
 
 object Sections {
@@ -42,6 +47,11 @@ object Sections {
     const val EXPERIENCIA = "Minha experiência"
     const val SAIBA_MAIS = "Saiba mais"
     const val MENCIONADO_EM = "Mencionado em"
+    const val QUEM_EU_SOU = "Quem eu sou"
+    const val AUTOAVALIACAO = "Autoavaliação"
+    const val PESSOAS_FAVORITAS = "Pessoas favoritas"
+    const val MIDIAS_FAVORITAS = "Mídias favoritas"
+    const val ANOTACOES = "Anotações"
 }
 
 /** Seções que aparecem na leitura, em ordem. Seções vazias ficam de fora. */
@@ -51,6 +61,7 @@ fun sectionsFor(
     appearances: List<ArticleSummary>,
     childPlaces: List<ArticleSummary>,
     mentionedIn: List<ArticleSummary> = emptyList(),
+    favoriteMedia: Map<Subcategory, List<ArticleSummary>> = emptyMap(),
 ): List<String> {
     val a = full.article
     val sub = full.subcategoryList.firstOrNull()
@@ -60,6 +71,21 @@ fun sectionsFor(
         Sections.SENTIMENTOS.takeIf { a.feelings.isNotBlank() },
         Sections.CURIOSIDADES.takeIf { a.trivia.isNotBlank() },
     )
+    if (a.isOwner) {
+        val x = a.extras
+        return listOfNotNull(
+            Sections.QUEM_EU_SOU.takeIf { a.description.isNotBlank() },
+            Sections.AUTOAVALIACAO.takeIf { OwnerFields.selfAssessment.any { !x[it.key].isNullOrBlank() } },
+            Sections.PESSOAS_FAVORITAS.takeIf { !x[OwnerFields.favoritePeople.key].isNullOrBlank() },
+            Sections.MIDIAS_FAVORITAS.takeIf {
+                OwnerFields.favoriteMedia.any { !x[it.key].isNullOrBlank() } || favoriteMedia.values.any { it.isNotEmpty() }
+            },
+            Sections.ANOTACOES.takeIf { !x[OwnerFields.notes.key].isNullOrBlank() },
+            Sections.CURIOSIDADES.takeIf { a.trivia.isNotBlank() },
+            Sections.GALERIA.takeIf { gallery },
+            Sections.MENCIONADO_EM.takeIf { mentionedIn.isNotEmpty() },
+        )
+    }
     return when (a.category) {
         Category.PESSOA -> listOfNotNull(Sections.DESCRICAO.takeIf { a.description.isNotBlank() }) + common + listOfNotNull(
             Sections.GALERIA.takeIf { gallery },
@@ -85,19 +111,26 @@ fun articleStateFlow(repo: WikiRepository, id: Long): Flow<ArticleState?> =
         if (full == null) {
             flowOf(null)
         } else {
+            val favoriteMedia = if (full.article.isOwner) {
+                repo.observeCategory(Category.MIDIA, null).map { list ->
+                    OwnerFields.favoriteMedia.mapNotNull { f -> f.sub }.associateWith { s -> list.filter { it.favorite && s in it.subcategories } }
+                }
+            } else {
+                flowOf(emptyMap())
+            }
             combine(
-                repo.observeLinkedPeople(id),
-                repo.observeAppearances(id),
-                repo.observeChildPlaces(id),
+                combine(repo.observeLinkedPeople(id), repo.observeAppearances(id), repo.observeChildPlaces(id)) { a, b, c -> Triple(a, b, c) },
                 repo.observeMentionTargets(id),
                 repo.observeMentionedIn(id),
-            ) { linked, appearances, children, targets, mentionedIn ->
+                favoriteMedia,
+            ) { (linked, appearances, children), targets, mentionedIn, favMedia ->
                 val trail = if (full.article.category == Category.LUGAR) repo.placeTrail(id) else emptyList()
                 ArticleState(
                     full, linked, appearances, children, trail,
-                    sectionsFor(full, linked, appearances, children, mentionedIn),
+                    sectionsFor(full, linked, appearances, children, mentionedIn, favMedia),
                     mentionTargets = targets,
                     mentionedIn = mentionedIn,
+                    favoriteMedia = favMedia,
                 )
             }
         }
@@ -116,4 +149,8 @@ class ArticleViewModel(
         repo.observeArticle(id).map { it == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     suspend fun delete() = repo.delete(id)
+
+    fun setFavorite(on: Boolean) {
+        viewModelScope.launch { repo.setFavorite(id, on) }
+    }
 }
