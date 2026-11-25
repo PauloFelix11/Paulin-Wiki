@@ -24,8 +24,8 @@ android {
         applicationId = "com.paulinwiki"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.9.0"
+        versionCode = 15
+        versionName = "1.10.0"
     }
 
     signingConfigs {
@@ -81,6 +81,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
@@ -108,4 +109,5 @@ dependencies {
     testImplementation(libs.mockwebserver)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.androidx.work.testing)
 }

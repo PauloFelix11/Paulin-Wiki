@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.paulinwiki.data.WikiRepository
 import com.paulinwiki.domain.ArticleOfTheDay
 import com.paulinwiki.domain.ArticleSummary
+import com.paulinwiki.domain.BirthdayEntry
+import com.paulinwiki.domain.Birthdays
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.DailyPick
 import com.paulinwiki.domain.DailyPickStore
@@ -27,7 +29,12 @@ data class HomeState(
     val articleOfTheDay: ArticleSummary? = null,
     val recent: List<ArticleSummary> = emptyList(),
     val now: Long = 0,
-)
+    /** Aba "Aniversários": pessoas com data, do mais próximo ao mais distante. */
+    val birthdays: List<BirthdayEntry> = emptyList(),
+) {
+    /** Hoje é o aniversário de Paulo (dono da wiki)? */
+    val ownerBirthdayToday: BirthdayEntry? get() = birthdays.firstOrNull { it.person.isOwner && it.upcoming.daysUntil == 0 }
+}
 
 class HomeViewModel(
     repo: WikiRepository,
@@ -57,6 +64,7 @@ class HomeViewModel(
             articleOfTheDay = articleOfTheDay(all),
             recent = recent,
             now = System.currentTimeMillis(),
+            birthdays = Birthdays.upcoming(all.filter { it.category == Category.PESSOA }, today()),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 

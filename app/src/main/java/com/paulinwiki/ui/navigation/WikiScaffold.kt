@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +77,13 @@ fun NavHostController.openTab(category: Category?) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WikiScaffold(navController: NavHostController) {
+fun WikiScaffold(navController: NavHostController, openArticle: Long? = null, onArticleOpened: () -> Unit = {}) {
+    LaunchedEffect(openArticle) {
+        if (openArticle != null) {
+            navController.navigate(ArticleRoute(openArticle))
+            onArticleOpened()
+        }
+    }
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val fullScreen = destination?.hasRoute(EditRoute::class) == true || destination?.hasRoute(SearchRoute::class) == true

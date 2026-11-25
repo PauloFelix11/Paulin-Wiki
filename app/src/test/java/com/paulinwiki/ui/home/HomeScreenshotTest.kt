@@ -1,5 +1,7 @@
 package com.paulinwiki.ui.home
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,5 +84,34 @@ class HomeScreenshotTest {
         compose.onNodeWithText("Crie sua primeira página").performClick()
         assertEquals(true, created)
         compose.capture("home_empty")
+    }
+
+    private fun entry(id: Long, name: String, b: String, owner: Boolean = false): com.paulinwiki.domain.BirthdayEntry {
+        val today = java.time.LocalDate.of(2026, 11, 25)
+        val p = com.paulinwiki.domain.ArticleSummary(id, Category.PESSOA, name, null, emptyList(), null, "", 0, isOwner = owner, birthday = b)
+        return com.paulinwiki.domain.BirthdayEntry(p, com.paulinwiki.domain.Birthday.upcoming(b, today)!!)
+    }
+
+    @Test fun birthdaysTab_countdown_andOwnerBanner() {
+        val birthdays = listOf(entry(9, "Paulo", "25/11/2000", owner = true), entry(1, "Ana Souza", "26/11/2001"), entry(2, "Bruno Lima", "12/03"))
+        val state = HomeState(loaded = true, total = 3, counts = Category.entries.associateWith { 0 }, birthdays = birthdays)
+        var tab by androidx.compose.runtime.mutableIntStateOf(0)
+        val opened = mutableListOf<Long>()
+        compose.setContent {
+            PaulinWikiTheme {
+                HomeTabs(state, tab, { tab = it }, onOpenArticle = { opened += it }, onOpenCategory = { _, _ -> }, onCreate = {}, notificationsGranted = false)
+            }
+        }
+        compose.onNodeWithText("FELIZ ANIVERSÁRIO, PAULO!").assertExists()
+        compose.onNodeWithText("LEVEL 26 DESBLOQUEADO · Hoje o dia é todo seu!").assertExists()
+        compose.capture("home_owner_birthday")
+        compose.onNodeWithText("🎂 Aniversários (1 hoje)").performClick()
+        compose.onNodeWithText("Ativar avisos").assertExists()
+        compose.onNodeWithText("★ VOCÊ").assertExists()
+        compose.onNodeWithText("26/11 · faz 25 anos").assertExists()
+        compose.onNodeWithText("Hoje!").assertExists()
+        compose.capture("home_birthdays")
+        compose.onNodeWithText("Ana Souza").performClick()
+        assertEquals(listOf(1L), opened)
     }
 }

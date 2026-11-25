@@ -1,5 +1,10 @@
 package com.paulinwiki.ui.home
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +64,39 @@ fun HomeRouteScreen(
     val container = appContainer()
     val vm = viewModel { HomeViewModel(container.repository, container.settings) }
     val state by vm.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onOpenArticle, onOpenCategory, onCreate)
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    HomeTabs(state, tab, { tab = it }, onOpenArticle, onOpenCategory, onCreate)
+}
+
+/** Início com duas abas: a página inicial e a contagem para os aniversários. */
+@Composable
+fun HomeTabs(
+    state: HomeState,
+    tab: Int,
+    onTab: (Int) -> Unit,
+    onOpenArticle: (Long) -> Unit,
+    onOpenCategory: (Category, Subcategory?) -> Unit,
+    onCreate: () -> Unit,
+    notificationsGranted: Boolean? = null,
+) {
+    Column(Modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
+            Tab(selected = tab == 0, onClick = { onTab(0) }, text = { Text("Visão geral") })
+            Tab(
+                selected = tab == 1,
+                onClick = { onTab(1) },
+                text = {
+                    val today = state.birthdays.count { it.upcoming.daysUntil == 0 }
+                    Text(if (today > 0) "🎂 Aniversários ($today hoje)" else "🎂 Aniversários")
+                },
+            )
+        }
+        if (tab == 0) {
+            HomeScreen(state, onOpenArticle, onOpenCategory, onCreate)
+        } else {
+            BirthdaysTab(state.birthdays, onOpenArticle, notificationsGranted)
+        }
+    }
 }
 
 @Composable
@@ -80,6 +117,9 @@ fun HomeScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        state.ownerBirthdayToday?.let { e ->
+            item { OwnerBirthdayBanner(e) { onOpenArticle(e.person.id) } }
+        }
         item {
             Column {
                 Text("Bem-vindo à PaulinWiki", style = MaterialTheme.typography.headlineMedium)

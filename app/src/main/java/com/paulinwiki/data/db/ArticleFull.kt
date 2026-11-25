@@ -40,4 +40,5 @@ fun ArticleFull.toSummary(): ArticleSummary = ArticleSummary(
     genres = Genres.split(article.genre),
     favorite = article.favorite,
     isOwner = article.isOwner,
+    birthday = if (article.category == com.paulinwiki.domain.Category.PESSOA) article.birthday else "",
 )

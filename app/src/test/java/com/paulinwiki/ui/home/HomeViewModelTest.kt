@@ -69,6 +69,16 @@ class HomeViewModelTest {
         // Abrir o app de novo no mesmo dia (novo ViewModel) mantém o artigo.
         assertEquals(before.id, HomeViewModel(repo, store) { today }.state.first { it.total == 18 }.articleOfTheDay!!.id)
     }
+
+    @Test fun birthdays_tab_andOwnerBirthdayToday() = runTest {
+        SampleData.seed(repo, filesDir)
+        repo.save(com.paulinwiki.data.ArticleDraft(com.paulinwiki.data.db.Article(category = Category.PESSOA, title = "Paulo", isOwner = true, birthday = "24/11/2000"), emptySet(), emptyList(), emptyList()))
+        val s = HomeViewModel(repo, MemoryDailyPickStore()) { today }.state.first { it.total == 9 }
+        assertEquals("Paulo", s.birthdays.first().person.title)
+        assertEquals(0, s.birthdays.first().upcoming.daysUntil)
+        assertEquals(26, s.ownerBirthdayToday!!.upcoming.turning)
+        assertEquals(listOf("Paulo", "Ana Souza"), s.birthdays.map { it.person.title }.take(2))
+    }
 }
 
 class RelativeTimeTest {

@@ -18,20 +18,20 @@ object Prompts {
             owner ->
                 "Esta é a página do próprio Paulin (Paulo): autoavaliação, pessoas e mídias favoritas, anotações. " +
                     "Use apenas o que está nas anotações dele, escrevendo sobre ele em terceira pessoa. " +
-                    "Não invente nem deduza nada. Campo sem informação nas anotações = null."
+                    "Não invente nem deduza nada. Campo sem informação nas anotações = \"\" (string vazia)."
             category == Category.STORY ->
                 "Esta é uma história de ficção escrita por Paulin. Use apenas o que está nas anotações dele " +
                     "(enredo, personagens, andamento). Não invente nada da história. Personagens: um por linha, " +
-                    "no formato Nome: descrição. Campo sem informação nas anotações = null."
+                    "no formato Nome: descrição. Campo sem informação nas anotações = \"\" (string vazia)."
             category == Category.PET ->
                 "Este é um bichinho de estimação da vida de Paulin. Use apenas o que está nas anotações. " +
-                    "Não invente nem deduza nada sobre o animal. Campo sem informação nas anotações = null."
+                    "Não invente nem deduza nada sobre o animal. Campo sem informação nas anotações = \"\" (string vazia)."
             category == Category.PESSOA ->
                 "Esta é uma pessoa real da vida de Paulin. Use apenas o que está nas anotações. " +
-                    "Não invente nem deduza nada sobre a pessoa. Campo sem informação nas anotações = null."
+                    "Não invente nem deduza nada sobre a pessoa. Campo sem informação nas anotações = \"\" (string vazia)."
             else ->
-                "Campos pessoais ($personal) só podem vir das anotações de Paulin; sem informação, null. " +
-                    "Campos públicos: pesquise na web quando não tiver certeza; se não conseguir confirmar, null."
+                "Campos pessoais ($personal) só podem vir das anotações de Paulin; sem informação, \"\" (string vazia). " +
+                    "Campos públicos: pesquise na web quando não tiver certeza; se não conseguir confirmar, \"\" (string vazia)."
         }
         return """
             Você ajuda a preencher uma página da PaulinWiki, a wiki pessoal de Paulin.

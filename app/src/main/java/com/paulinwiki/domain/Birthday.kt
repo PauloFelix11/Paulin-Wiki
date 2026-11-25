@@ -39,6 +39,22 @@ object Birthday {
         return if (Regex("""^\d{2}$|^\d{1,2}/\d{2}$""").matches(clean)) "$clean/" else clean
     }
 
+    /** O próximo aniversário (hoje conta) e a idade que a pessoa faz, se o ano for conhecido. */
+    data class Upcoming(val date: LocalDate, val daysUntil: Int, val turning: Int?)
+
+    fun upcoming(text: String, today: LocalDate): Upcoming? {
+        val p = parse(text) ?: return null
+        fun on(year: Int): LocalDate =
+            // 29/02 em ano comum: comemora no dia 28.
+            if (p.month == 2 && p.day == 29 && !java.time.Year.isLeap(year.toLong())) LocalDate.of(year, 2, 28)
+            else LocalDate.of(year, p.month, p.day)
+        var date = on(today.year)
+        if (date.isBefore(today)) date = on(today.year + 1)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(today, date).toInt()
+        val turning = p.year?.let { date.year - it }?.takeIf { it > 0 }
+        return Upcoming(date, days, turning)
+    }
+
     fun isValid(text: String): Boolean = text.isBlank() || parse(text) != null
 
     fun age(text: String, today: LocalDate): Int? {

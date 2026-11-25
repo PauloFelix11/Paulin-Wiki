@@ -236,4 +236,33 @@ class ClaudeAssistantTest {
         assertTrue(b, "página do próprio Paulin" in b && "@[Zelda]" in b)
         assertFalse(b, "web_search" in b)
     }
+
+    /** Regressão: a página de Paulo tinha 18 campos "texto ou nulo" e a API recusava (limite 16). */
+    @Test fun fillSchema_hasNoUnionTypes_inAnyCategory() = runTest {
+        val pages = listOf(
+            Article(category = Category.PESSOA, title = "Paulo", isOwner = true) to null,
+            ana to Subcategory.IFTM,
+            filme to Subcategory.FILME,
+            Article(category = Category.LUGAR, title = "Uberaba") to Subcategory.CIDADE,
+            Article(category = Category.PET, title = "Mel") to null,
+            Article(category = Category.STORY, title = "Crônicas") to null,
+        )
+        for ((page, sub) in pages) {
+            ok("tool_use_pessoa.json")
+            assistant().fill(page, sub, "notas", emptyList())
+            val b = body()
+            assertFalse("${page.category}: $b", "anyOf" in b)
+            assertTrue(b, "string vazia" in b)
+        }
+    }
+
+    @Test fun emptyStringAnswers_areIgnored() = runTest {
+        server.enqueue(
+            MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(
+                """{"id":"m","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"tool_use","id":"t","name":"preencher_campos","input":{"ocupacao":"","cidade_natal":"Uberaba (MG)"}}],"stop_reason":"tool_use","usage":{"input_tokens":10,"output_tokens":5}}""",
+            ).build(),
+        )
+        val r = assistant().fill(ana, Subcategory.IFTM, "notas", emptyList())
+        assertEquals(mapOf("cidade_natal" to "Uberaba (MG)"), r.values)
+    }
 }

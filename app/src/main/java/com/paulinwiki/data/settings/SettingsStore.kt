@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore {
+class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore, com.paulinwiki.notify.NotifiedStore {
     constructor(context: Context) : this(context.settingsDataStore)
 
     val tmdbKey: Flow<String?> = store.data.map { it[TMDB_KEY]?.takeIf(String::isNotBlank) }
@@ -64,7 +64,22 @@ class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore 
         }
     }
 
+    override suspend fun notified(date: LocalDate): Set<Long> {
+        val prefs = store.data.first()
+        if (prefs[NOTIFIED_DATE] != date.toString()) return emptySet()
+        return prefs[NOTIFIED_IDS].orEmpty().split(",").mapNotNull { it.trim().toLongOrNull() }.toSet()
+    }
+
+    override suspend fun markNotified(date: LocalDate, ids: Set<Long>) {
+        store.edit {
+            it[NOTIFIED_DATE] = date.toString()
+            it[NOTIFIED_IDS] = ids.joinToString(",")
+        }
+    }
+
     private companion object {
+        val NOTIFIED_DATE = stringPreferencesKey("birthday_notified_date")
+        val NOTIFIED_IDS = stringPreferencesKey("birthday_notified_ids")
         val AOTD_DATE = stringPreferencesKey("article_of_the_day_date")
         val AOTD_ID = longPreferencesKey("article_of_the_day_id")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")

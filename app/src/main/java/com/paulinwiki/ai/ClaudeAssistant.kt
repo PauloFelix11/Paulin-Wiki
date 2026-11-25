@@ -331,11 +331,13 @@ class ClaudeAssistant(
         }.distinctBy { it.imageUrl }.take(6)
 
     private fun stringsTool(name: String, description: String, fields: Map<String, String>): BetaTool {
-        val nullableString = { label: String ->
-            JsonValue.from(mapOf("anyOf" to listOf(mapOf("type" to "string"), mapOf("type" to "null")), "description" to label))
+        // Só "string" (vazia = sem informação). "Texto ou nulo" (anyOf) conta como tipo união, e a API
+        // recusa esquemas com mais de 16 deles: a página de Paulo tem 18 campos.
+        val plainString = { label: String ->
+            JsonValue.from(mapOf("type" to "string", "description" to "$label (string vazia se não houver informação)"))
         }
         val props = BetaTool.InputSchema.Properties.builder().apply {
-            fields.forEach { (key, label) -> putAdditionalProperty(key, nullableString(label)) }
+            fields.forEach { (key, label) -> putAdditionalProperty(key, plainString(label)) }
         }.build()
         return BetaTool.builder()
             .name(name)
@@ -352,7 +354,7 @@ class ClaudeAssistant(
     }
 
     private fun coversTool(): BetaTool {
-        val nullable = mapOf("anyOf" to listOf(mapOf("type" to "string"), mapOf("type" to "null")))
+        val nullable = mapOf("type" to "string", "description" to "string vazia se não souber")
         val item = mapOf(
             "type" to "object",
             "properties" to mapOf(

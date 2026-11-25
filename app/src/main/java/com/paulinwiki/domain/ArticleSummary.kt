@@ -14,4 +14,6 @@ data class ArticleSummary(
     val genres: List<String> = emptyList(),
     val favorite: Boolean = false,
     val isOwner: Boolean = false,
+    /** Só pessoas: "dd/mm/aaaa" ou "dd/mm" (vazio = sem data). */
+    val birthday: String = "",
 )
