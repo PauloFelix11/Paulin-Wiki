@@ -5,6 +5,13 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 
 object Prompts {
+    /** Paulin disse que é homem: a IA estava se referindo a ele no feminino. */
+    private const val OWNER =
+        "Paulin, o dono da wiki, é homem: sempre que se referir a ele, use o masculino " +
+            "(ex.: \"amigo de Paulin\", \"ele conheceu\", \"o autor\"). As anotações estão em primeira pessoa: " +
+            "\"eu\" é Paulin. Não deduza o gênero das outras pessoas pelo nome; use o que as anotações disserem " +
+            "ou uma forma neutra."
+
     fun fill(category: Category, fields: List<AiField>): String {
         val personal = fields.filter { it.personal }.joinToString(", ") { it.key }
         val rules = when (category) {
@@ -17,6 +24,7 @@ object Prompts {
         }
         return """
             Você ajuda a preencher uma página da PaulinWiki, a wiki pessoal de Paulin.
+            $OWNER
             $rules
             Escreva em português do Brasil, em tom de enciclopédia, sem markdown.
             Datas no formato dd/mm/aaaa. Curiosidades: uma por linha, sem marcadores.

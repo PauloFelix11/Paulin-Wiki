@@ -1,5 +1,9 @@
 package com.paulinwiki.ui.edit
 
+import androidx.compose.ui.platform.testTag
+import com.paulinwiki.domain.Birthday
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -149,6 +153,31 @@ private fun Field(
     )
 }
 
+/**
+ * Aniversário: teclado de texto (o numérico do Android não tem "/") e a barra entra sozinha
+ * depois do dia e do mês, então dá para digitar só os números.
+ */
+@Composable
+private fun BirthdayField(value: String, onChange: (String) -> Unit, error: String?) {
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val current = if (field.text == value) field else TextFieldValue(value, TextRange(value.length)).also { field = it }
+    OutlinedTextField(
+        value = current,
+        onValueChange = { v ->
+            val formatted = Birthday.typed(current.text, v.text)
+            field = if (formatted == v.text) v else TextFieldValue(formatted, TextRange(formatted.length))
+            if (formatted != value) onChange(formatted)
+        },
+        label = { Text("Aniversário") },
+        placeholder = { Text("dd/mm/aaaa") },
+        isError = error != null,
+        supportingText = { Text(error ?: "O ano é opcional. Digite só os números: a barra entra sozinha") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().testTag("birthday_field"),
+    )
+}
+
 @Composable
 private fun WikiChip(selected: Boolean, label: String, onClick: () -> Unit) {
     FilterChip(
@@ -280,11 +309,7 @@ fun EditArticleScreen(
                     SectionTitle("Informações básicas")
                     Field("Nome completo", a.fullName, { v -> update { it.copy(fullName = v) } })
                     Field("Apelido(s)", a.nicknames, { v -> update { it.copy(nicknames = v) } })
-                    Field(
-                        "Aniversário", a.birthday, { v -> update { it.copy(birthday = v) } },
-                        error = state.errors["birthday"], placeholder = "dd/mm/aaaa", hint = "O ano é opcional",
-                        keyboardType = KeyboardType.Number,
-                    )
+                    BirthdayField(a.birthday, { v -> update { it.copy(birthday = v) } }, error = state.errors["birthday"])
                     Field("Cidade natal", a.hometown, { v -> update { it.copy(hometown = v) } })
                     Field("Ocupação", a.occupation, { v -> update { it.copy(occupation = v) } })
                     Field("Relação comigo", a.relationship, { v -> update { it.copy(relationship = v) } }, placeholder = "amigo, prima, colega…")
@@ -368,14 +393,25 @@ fun EditArticleScreen(
 
             if (category != Category.MIDIA) {
                 SectionTitle("Galeria")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.draft.gallery.forEachIndexed { i, path ->
-                        Box {
-                            WikiImage(path, Icons.Filled.Face, Modifier.size(96.dp).clip(CutCornerShape(6.dp)))
-                            IconButton(
-                                onClick = { vm.removeGallery(i) },
-                                modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape),
-                            ) { Icon(Icons.Filled.Close, contentDescription = "Remover foto ${i + 1}", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box {
+                                WikiImage(path, Icons.Filled.Face, Modifier.size(96.dp).clip(CutCornerShape(6.dp)))
+                                IconButton(
+                                    onClick = { vm.removeGallery(i) },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                                ) { Icon(Icons.Filled.Close, contentDescription = "Remover foto ${i + 1}", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                            }
+                            OutlinedTextField(
+                                value = state.draft.captions[path].orEmpty(),
+                                onValueChange = { vm.setCaption(path, it) },
+                                label = { Text("Legenda da foto ${i + 1}") },
+                                placeholder = { Text("Opcional") },
+                                minLines = 2,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }

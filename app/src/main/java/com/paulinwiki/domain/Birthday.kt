@@ -23,6 +23,22 @@ object Birthday {
         }
     }
 
+    /**
+     * Formata enquanto a pessoa digita: só números e barras, no máximo "dd/mm/aaaa", e a barra
+     * entra sozinha depois do dia e do mês. Apagar não põe a barra de volta.
+     */
+    fun typed(old: String, new: String): String {
+        val clean = new.filter { it.isDigit() || it == '/' }.replace(Regex("/{2,}"), "/").take(10)
+        if (clean.length <= old.length) return clean
+        if ('/' !in clean) {
+            // Só números (digitados ou colados de uma vez): dd/mm/aaaa.
+            return buildString {
+                clean.take(8).forEachIndexed { i, c -> append(c); if (i == 1 || i == 3) append('/') }
+            }
+        }
+        return if (Regex("""^\d{2}$|^\d{1,2}/\d{2}$""").matches(clean)) "$clean/" else clean
+    }
+
     fun isValid(text: String): Boolean = text.isBlank() || parse(text) != null
 
     fun age(text: String, today: LocalDate): Int? {

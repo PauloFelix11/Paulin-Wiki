@@ -127,4 +127,10 @@ class ArticleScreenshotTest {
         compose.onNodeWithText("MPB").performClick()
         assertEquals(listOf("MPB"), genres)
     }
+
+    @Test fun gallery_showsCaptions() {
+        render({ it.ana })
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Formatura do IFTM"))
+        compose.onNodeWithText("Festa junina de 2018").assertExists()
+    }
 }

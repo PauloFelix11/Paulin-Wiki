@@ -209,4 +209,12 @@ class WikiRepositoryTest {
         assertEquals(listOf("RPG", "Ação"), s.genres)
         assertEquals("Com Ana.", s.excerpt)
     }
+
+    @Test fun galleryCaptions_saveLoadAndFollowTheirPhoto() = runTest {
+        val id = repo.save(person("Ana", Subcategory.IFTM, gallery = listOf("images/a.jpg", "images/b.jpg")).copy(captions = mapOf("images/b.jpg" to "  Na praia  ", "images/x.jpg" to "sobra")))
+        val d = repo.loadDraft(id)!!
+        assertEquals(mapOf("images/b.jpg" to "Na praia"), d.captions)
+        repo.save(d.copy(gallery = listOf("images/b.jpg", "images/a.jpg")))
+        assertEquals(listOf("Na praia", ""), db.articles().getFull(id)!!.orderedGallery.map { it.caption })
+    }
 }

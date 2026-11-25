@@ -9,4 +9,6 @@ data class ArticleDraft(
     val subcategories: Set<Subcategory>,
     val gallery: List<String>,
     val linkedPeople: List<Long>,
+    /** Legenda de cada foto da galeria (caminho → legenda). Fotos sem legenda ficam de fora. */
+    val captions: Map<String, String> = emptyMap(),
 )

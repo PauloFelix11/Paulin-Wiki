@@ -52,6 +52,7 @@ private data class DraftSnapshot(
     val linkedPeople: List<Long>,
     val dirty: Boolean,
     val unsavedImports: List<String>,
+    val captions: Map<String, String> = emptyMap(),
 )
 
 private val snapshotJson = Json { ignoreUnknownKeys = true }
@@ -118,7 +119,7 @@ class EditArticleViewModel(
             unsavedImports += restored.unsavedImports
             setState {
                 EditState(
-                    ArticleDraft(restored.article, restored.subcategories.toSet(), restored.gallery, restored.linkedPeople),
+                    ArticleDraft(restored.article, restored.subcategories.toSet(), restored.gallery, restored.linkedPeople, restored.captions),
                     dirty = restored.dirty,
                     loaded = true,
                 )
@@ -148,7 +149,7 @@ class EditArticleViewModel(
             DraftSnapshot.serializer(),
             DraftSnapshot(
                 s.draft.article, s.draft.subcategories.toList(), s.draft.gallery, s.draft.linkedPeople,
-                s.dirty, unsavedImports.toList(),
+                s.dirty, unsavedImports.toList(), s.draft.captions,
             ),
         )
     }
@@ -211,8 +212,13 @@ class EditArticleViewModel(
 
     fun removeGallery(index: Int) {
         val path = _state.value.draft.gallery.getOrNull(index) ?: return
-        mutate { d -> d.copy(gallery = d.gallery.filterIndexed { i, _ -> i != index }) }
+        mutate { d -> d.copy(gallery = d.gallery.filterIndexed { i, _ -> i != index }, captions = d.captions - path) }
         dropIfUnsaved(path)
+    }
+
+    /** Legenda de uma foto da galeria (vazia = sem legenda). */
+    fun setCaption(path: String, caption: String) = mutate { d ->
+        d.copy(captions = if (caption.isEmpty()) d.captions - path else d.captions + (path to caption))
     }
 
     fun setLinkedPeople(ids: List<Long>) = mutate { it.copy(linkedPeople = ids) }

@@ -99,6 +99,7 @@ class WikiRepository(
             article = full.article,
             subcategories = full.subcategoryList.toSet(),
             gallery = full.orderedGallery.map { it.path },
+            captions = full.orderedGallery.filter { it.caption.isNotBlank() }.associate { it.path to it.caption },
             linkedPeople = dao.linkTargetIds(id, LinkKind.LEMBRA_PESSOA),
         )
     }
@@ -124,7 +125,7 @@ class WikiRepository(
             val kept = draft.gallery.toSet()
             obsoleteFiles += dao.gallery(id).map { it.path }.filter { it !in kept }
             dao.clearGallery(id)
-            dao.insertGallery(draft.gallery.mapIndexed { i, path -> GalleryImage(articleId = id, path = path, position = i) })
+            dao.insertGallery(draft.gallery.mapIndexed { i, path -> GalleryImage(articleId = id, path = path, position = i, caption = draft.captions[path]?.trim().orEmpty()) })
 
             dao.clearLinks(id, LinkKind.LEMBRA_PESSOA)
             dao.insertLinks(

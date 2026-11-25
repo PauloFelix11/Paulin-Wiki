@@ -1,5 +1,6 @@
 package com.paulinwiki.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -88,6 +89,8 @@ data class GalleryImage(
     val articleId: Long,
     val path: String,
     val position: Int,
+    /** Legenda da foto (opcional). */
+    @ColumnInfo(defaultValue = "") val caption: String = "",
 )
 
 @Serializable

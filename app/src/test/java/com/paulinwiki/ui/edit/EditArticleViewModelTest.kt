@@ -310,4 +310,16 @@ class EditArticleViewModelTest {
         v.applyChoice(film.copy(title = "  "), null, null)
         assertEquals("Cidade de Deus", v.state.value.draft.article.title)
     }
+
+    @Test fun captions_setAndRemoveWithThePhoto() = runTest {
+        val v = vm(c = Category.PESSOA, sub = Subcategory.IFTM)
+        v.loaded()
+        v.update { it.copy(title = "Ana") }
+        val d = v.state.value.draft
+        v.setCaption("images/x.jpg", "Formatura")
+        assertEquals(mapOf("images/x.jpg" to "Formatura"), v.state.value.draft.captions)
+        v.setCaption("images/x.jpg", "")
+        assertEquals(emptyMap<String, String>(), v.state.value.draft.captions)
+        assertEquals(d.gallery, v.state.value.draft.gallery)
+    }
 }

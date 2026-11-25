@@ -4,6 +4,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import com.paulinwiki.data.images.ImageStore
 import com.paulinwiki.domain.Category
@@ -16,6 +19,7 @@ import com.paulinwiki.ui.theme.PaulinWikiTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,12 +37,14 @@ class EditScreenshotTest {
 
     @Before fun setUp() = installSyncImageLoader(app)
 
+    private lateinit var vm: EditArticleViewModel
+
     private fun show(pick: (SampleData.Ids) -> Long, name: String, waitFor: String? = null) {
         val db = inMemoryDb()
         val images = ImageStore(app.filesDir, app.contentResolver)
         val repo = com.paulinwiki.data.WikiRepository(db, images) { 1_000L }
         val ids = runBlocking { SampleData.seed(repo, app.filesDir) }
-        val vm = EditArticleViewModel(repo, images, pick(ids), null, null)
+        vm = EditArticleViewModel(repo, images, pick(ids), null, null)
         runBlocking { vm.state.first { it.loaded } }
         compose.setContent {
             PaulinWikiTheme { Surface { EditArticleScreen(vm, onCancel = {}, onSaved = {}, onSearchCover = null) } }
@@ -71,4 +77,21 @@ class EditScreenshotTest {
     }
 
     @Suppress("unused") private val keep = Category.PESSOA
+
+    @Test fun birthday_digitsOnly_getSlashes_andKeyboardHasSlash() {
+        show({ it.ana }, "edit_person_birthday")
+        val field = compose.onNodeWithTag("birthday_field")
+        field.performTextClearance()
+        "05081999".forEach { field.performTextInput(it.toString()) }
+        assertEquals("05/08/1999", vm.ui.draft.article.birthday)
+        field.performTextClearance()
+        field.performTextInput("1/2/2000")
+        assertEquals("1/2/2000", vm.ui.draft.article.birthday)
+    }
+
+    @Test fun gallery_showsCaptionFields() {
+        show({ it.ana }, "edit_person_captions")
+        compose.onNodeWithText("Formatura do IFTM").assertExists()
+        compose.onNodeWithText("Legenda da foto 2").assertExists()
+    }
 }

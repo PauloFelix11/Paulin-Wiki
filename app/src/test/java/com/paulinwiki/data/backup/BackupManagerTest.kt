@@ -58,6 +58,7 @@ class BackupManagerTest {
             ArticleDraft(
                 Article(category = Category.PESSOA, title = "Ana", imagePath = image("ana.jpg", "ANA"), birthday = "12/03/2001"),
                 setOf(Subcategory.IFTM, Subcategory.UFU), listOf(image("g1.jpg", "G1"), image("g2.jpg", "G2")), emptyList(),
+                captions = mapOf("images/g1.jpg" to "Formatura no IFTM"),
             ),
         )
         val br = repo.save(ArticleDraft(Article(category = Category.LUGAR, title = "Brasil"), setOf(Subcategory.PAIS), emptyList(), emptyList()))
@@ -91,6 +92,7 @@ class BackupManagerTest {
         } catch (_: BackupException) {
         }
         assertEquals(before, snapshot())
+        assertEquals(listOf("Formatura no IFTM", ""), db.articles().allGallery().map { it.caption })
         assertEquals("ANA", File(filesDir, "images/ana.jpg").readText())
     }
 

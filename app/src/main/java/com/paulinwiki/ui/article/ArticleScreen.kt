@@ -129,6 +129,7 @@ fun ArticleScreen(
     val subs = state.full.subcategoryList
     val sub = subs.firstOrNull()
     val gallery = state.full.orderedGallery.map { it.path }
+    val captions = state.full.orderedGallery.map { it.caption }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
@@ -217,7 +218,7 @@ fun ArticleScreen(
                     Sections.SENTIMENTOS -> BodyText(a.feelings)
                     Sections.CURIOSIDADES -> BulletList(a.trivia)
                     Sections.GALERIA -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (gallery.isNotEmpty()) PhotoGrid(gallery, onClick = { viewerIndex = it })
+                        if (gallery.isNotEmpty()) PhotoGrid(gallery, onClick = { viewerIndex = it }, captions = captions)
                         if (isHttpUrl(a.googlePhotosUrl)) {
                             ArcadeOutlinedButton(onClick = { onOpenUrl(a.googlePhotosUrl!!.trim()) }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Abrir álbum no Google Fotos")
@@ -243,7 +244,7 @@ fun ArticleScreen(
         }
     } }
 
-    viewerIndex?.let { start -> ImageViewer(gallery, start) { viewerIndex = null } }
+    viewerIndex?.let { start -> ImageViewer(gallery, start, onDismiss = { viewerIndex = null }, captions = captions) }
 
     if (confirmDelete) {
         AlertDialog(
