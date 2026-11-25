@@ -2,6 +2,7 @@ package com.paulinwiki.ui.edit
 
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.OwnerFields
+import com.paulinwiki.domain.PetFields
 import androidx.compose.ui.platform.testTag
 import com.paulinwiki.domain.Birthday
 import androidx.compose.ui.text.input.TextFieldValue
@@ -293,7 +294,7 @@ fun EditArticleScreen(
                 ArcadeOutlinedButton(onClick = onAiFill, modifier = Modifier.fillMaxWidth()) { Text("✨ Preencher com IA") }
             }
 
-            if (!a.isOwner) {
+            if (!a.isOwner && category.hasSubcategories) {
                 Text(
                     if (category == Category.PESSOA) "Grupos" else "Tipo",
                     style = MaterialTheme.typography.titleMedium,
@@ -306,8 +307,8 @@ fun EditArticleScreen(
                 state.errors["subcategories"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
 
-            // Imagem principal
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Imagem principal (os pets usam a primeira foto do carrossel)
+            if (category != Category.PET) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 WikiImage(
                     a.imagePath,
                     category.icon(),
@@ -329,6 +330,12 @@ fun EditArticleScreen(
             }
 
             when (category) {
+                Category.PET -> {
+                    SectionTitle("Informações")
+                    Field(PetFields.species.label, a.extras[PetFields.species.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (PetFields.species.key to v)) } }, placeholder = "cachorro, gata, calopsita…")
+                    Field("Apelido(s)", a.nicknames, { v -> update { it.copy(nicknames = v) } })
+                    Field(PetFields.age.label, a.extras[PetFields.age.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (PetFields.age.key to v)) } }, placeholder = "ex.: uns 3 anos")
+                }
                 Category.PESSOA -> {
                     SectionTitle("Informações básicas")
                     Field("Nome completo", a.fullName, { v -> update { it.copy(fullName = v) } })
@@ -386,6 +393,12 @@ fun EditArticleScreen(
                 SectionTitle("Anotações e curiosidades")
                 MentionField(OwnerFields.notes.label, a.extras[OwnerFields.notes.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (OwnerFields.notes.key to v)) } }, allArticles, a.id)
                 MentionField("Curiosidades", a.trivia, { v -> update { it.copy(trivia = v) } }, allArticles, a.id, hint = "Uma curiosidade por linha")
+            } else if (category == Category.PET) {
+                SectionTitle("Sobre o bichinho")
+                MentionField("Apresentação", a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id)
+                PetFields.texts.forEach { f ->
+                    MentionField(f.label, a.extras[f.key].orEmpty(), { v -> update { it.copy(extras = it.extras + (f.key to v)) } }, allArticles, a.id)
+                }
             } else {
             SectionTitle("Texto")
             if (category != Category.MIDIA || MediaLabels.hasSynopsis(sub)) {
@@ -394,6 +407,7 @@ fun EditArticleScreen(
                         Category.PESSOA -> "Descrição"
                         Category.LUGAR -> "Descrição geral"
                         Category.MIDIA -> "Sinopse / descrição"
+                        Category.PET -> "Apresentação"
                     },
                     a.description, { v -> update { it.copy(description = v) } }, allArticles, a.id,
                 )
@@ -427,7 +441,16 @@ fun EditArticleScreen(
             }
 
             if (category != Category.MIDIA) {
-                SectionTitle("Galeria")
+                if (category == Category.PET) {
+                    SectionTitle("Carrossel de fotos (${state.draft.gallery.size}/${PetFields.MAX_PHOTOS})")
+                    Text(
+                        "Até ${PetFields.MAX_PHOTOS} fotos. A primeira é a capa do bichinho.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    SectionTitle("Galeria")
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.draft.gallery.forEachIndexed { i, path ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -450,12 +473,15 @@ fun EditArticleScreen(
                         }
                     }
                 }
-                ArcadeOutlinedButton(onClick = { galleryPicker.launch(imageOnly) }) {
+                ArcadeOutlinedButton(
+                    onClick = { galleryPicker.launch(imageOnly) },
+                    enabled = category != Category.PET || state.draft.gallery.size < PetFields.MAX_PHOTOS,
+                ) {
                     Icon(Icons.Filled.Add, null)
                     Spacer(Modifier.width(4.dp))
                     Text("Adicionar fotos")
                 }
-                Field(
+                if (category != Category.PET) Field(
                     "Álbum no Google Fotos", a.googlePhotosUrl.orEmpty(),
                     { v -> update { it.copy(googlePhotosUrl = v) } },
                     error = state.errors["googlePhotosUrl"],

@@ -74,4 +74,13 @@ class AiFieldsTest {
         org.junit.Assert.assertEquals("Paciente", f.get(f.set(a, "Paciente")))
         org.junit.Assert.assertEquals(AiFields.forOwner().map { it.key }, AiFields.forArticle(a).map { it.key })
     }
+
+    @Test fun pet_everyFieldIsFillable_andPersonal() {
+        val fields = AiFields.forArticle(com.paulinwiki.domain.Category.PET, null)
+        org.junit.Assert.assertEquals(listOf("especie", "apelidos", "idade", "apresentacao", "historia", "gostos", "manias"), fields.map { it.key })
+        org.junit.Assert.assertTrue(fields.all { it.personal })
+        val a = com.paulinwiki.data.db.Article(category = com.paulinwiki.domain.Category.PET, title = "Mel")
+        val f = fields.first { it.key == "manias" }
+        org.junit.Assert.assertEquals("Dorme de barriga pra cima", f.get(f.set(a, "Dorme de barriga pra cima")))
+    }
 }

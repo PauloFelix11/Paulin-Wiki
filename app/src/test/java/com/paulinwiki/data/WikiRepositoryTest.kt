@@ -154,7 +154,7 @@ class WikiRepositoryTest {
         repo.save(person("A", Subcategory.IFTM))
         repo.save(person("B", Subcategory.IFTM))
         repo.save(place("C"))
-        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 1, Category.MIDIA to 0), repo.observeCounts().first())
+        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 1, Category.MIDIA to 0, Category.PET to 0), repo.observeCounts().first())
     }
 
     @Test fun recent_ordersByUpdatedAtDesc() = runTest {
@@ -264,5 +264,16 @@ class WikiRepositoryTest {
         val id = repo.save(person("Bia", Subcategory.UFU))
         repo.delete(id)
         assertEquals(false, "images/ufu.jpg" in deleter.deleted)
+    }
+
+    @Test fun pet_coverIsTheFirstCarouselPhoto_andReorderingDeletesNothing() = runTest {
+        val draft = ArticleDraft(Article(category = Category.PET, title = "Mel"), emptySet(), listOf("images/p1.jpg", "images/p2.jpg"), emptyList())
+        val id = repo.save(draft)
+        assertEquals("images/p1.jpg", repo.loadDraft(id)!!.article.imagePath)
+        repo.save(repo.loadDraft(id)!!.let { it.copy(gallery = listOf("images/p2.jpg", "images/p1.jpg")) })
+        assertEquals("images/p2.jpg", repo.loadDraft(id)!!.article.imagePath)
+        assertEquals(emptyList<String>(), deleter.deleted)
+        repo.save(repo.loadDraft(id)!!.let { it.copy(gallery = listOf("images/p1.jpg")) })
+        assertEquals(listOf("images/p2.jpg"), deleter.deleted)
     }
 }

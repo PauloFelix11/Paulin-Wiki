@@ -333,4 +333,20 @@ class EditArticleViewModelTest {
         assertTrue(saved.isOwner)
         assertEquals("Calmo", saved.extras["qualidades"])
     }
+
+    @Test fun pet_savesWithoutType() = runTest {
+        val v = vm(c = Category.PET)
+        v.loaded()
+        v.update { it.copy(title = "Mel", extras = mapOf("especie" to "Cachorro")) }
+        val id = v.save()!!
+        assertEquals("Cachorro", repo.loadDraft(id)!!.article.extras["especie"])
+    }
+
+    @Test fun pet_carouselIsLimitedTo15Photos() = runTest {
+        val v = vm(c = Category.PET)
+        v.loaded()
+        v.addGalleryPaths((1..20).map { "images/f$it.jpg" })
+        assertEquals(15, v.state.value.draft.gallery.size)
+        assertEquals("Limite de 15 fotos no carrossel: 5 ficaram de fora", v.state.value.message)
+    }
 }

@@ -40,7 +40,7 @@ class AiFillViewModel(private val filler: AiFiller) : ViewModel() {
 
     fun run(article: Article, sub: Subcategory?, mentionTitles: List<String> = emptyList()) {
         if (_state.value is AiFillState.Loading) return
-        if (article.category == Category.PESSOA && notes.isBlank()) {
+        if (article.category.aiNotesOnly && notes.isBlank()) {
             _state.value = AiFillState.Input(notes, AiError.MissingNotes().message)
             return
         }

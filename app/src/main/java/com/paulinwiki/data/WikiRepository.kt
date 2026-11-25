@@ -123,7 +123,8 @@ class WikiRepository(
         val now = clock()
         val obsoleteFiles = mutableListOf<String>()
         val id = db.withTransaction {
-            val a = draft.article
+            // Pets: a capa (cartões, buscas) é a primeira foto do carrossel.
+            val a = if (draft.article.category == Category.PET) draft.article.copy(imagePath = draft.gallery.firstOrNull()) else draft.article
             if (a.isOwner && a.id == 0L && dao.ownerId() != null) throw IllegalStateException("Sua página já existe")
             var renamedFrom: String? = null
             val id = if (a.id == 0L) {
@@ -138,8 +139,10 @@ class WikiRepository(
             dao.clearSubcategories(id)
             dao.insertSubcategories(draft.subcategories.map { ArticleSubcategory(id, it) })
 
-            val kept = draft.gallery.toSet()
+            val kept = draft.gallery.toSet() + listOfNotNull(a.imagePath)
             obsoleteFiles += dao.gallery(id).map { it.path }.filter { it !in kept }
+            // Uma foto que continua em uso (ex.: capa do pet que só mudou de posição) nunca é apagada.
+            obsoleteFiles.removeAll { it in kept }
             dao.clearGallery(id)
             dao.insertGallery(draft.gallery.mapIndexed { i, path -> GalleryImage(articleId = id, path = path, position = i, caption = draft.captions[path]?.trim().orEmpty()) })
 
@@ -160,7 +163,7 @@ class WikiRepository(
             dao.insertLinks(mentioned.map { ArticleLink(id, it, LinkKind.MENCIONA) })
             id
         }
-        obsoleteFiles.forEach(images::delete)
+        obsoleteFiles.distinct().forEach(images::delete)
         return id
     }
 

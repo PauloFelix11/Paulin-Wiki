@@ -18,6 +18,7 @@ import com.paulinwiki.domain.Birthday
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Genres
 import com.paulinwiki.domain.OwnerFields
+import com.paulinwiki.domain.PetFields
 import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.isHttpUrl
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -211,10 +212,24 @@ class EditArticleViewModel(
         dropIfUnsaved(old)
     }
 
+    /** Quantas fotos ainda cabem (pets: carrossel de até 15; os outros não têm limite). */
+    private fun galleryRoom(): Int =
+        if (_state.value.draft.article.category == Category.PET) (PetFields.MAX_PHOTOS - _state.value.draft.gallery.size).coerceAtLeast(0) else Int.MAX_VALUE
+
     fun addGallery(uris: List<Uri>) = importing {
-        val paths = uris.map { images.importUri(it) }
-        unsavedImports += paths
-        mutate { it.copy(gallery = it.gallery + paths) }
+        val room = galleryRoom()
+        val paths = uris.take(room).map { images.importUri(it) }
+        addGalleryPaths(paths, skipped = (uris.size - room).coerceAtLeast(0))
+    }
+
+    /** Põe fotos já importadas na galeria, respeitando o limite do carrossel dos pets. */
+    internal fun addGalleryPaths(paths: List<String>, skipped: Int = 0) {
+        val room = galleryRoom()
+        val accepted = paths.take(room)
+        unsavedImports += accepted
+        mutate { it.copy(gallery = it.gallery + accepted) }
+        val left = skipped + (paths.size - accepted.size)
+        if (left > 0) setState { it.copy(message = "Limite de ${PetFields.MAX_PHOTOS} fotos no carrossel: $left ficaram de fora") }
     }
 
     fun removeGallery(index: Int) {
@@ -268,7 +283,7 @@ class EditArticleViewModel(
         val a = s.draft.article
         val errors = mutableMapOf<String, String>()
         if (a.title.isBlank()) errors["title"] = "Dê um título à página"
-        if (s.draft.subcategories.isEmpty() && !a.isOwner) {
+        if (s.draft.subcategories.isEmpty() && !a.isOwner && a.category.hasSubcategories) {
             errors["subcategories"] = if (a.category.multipleSubcategories) "Escolha pelo menos um grupo" else "Escolha o tipo"
         }
         if (!Birthday.isValid(a.birthday)) errors["birthday"] = "Use dd/mm/aaaa ou dd/mm"

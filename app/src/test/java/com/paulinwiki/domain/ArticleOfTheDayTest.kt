@@ -23,7 +23,7 @@ class ArticleOfTheDayTest {
         assertEquals(ArticleOfTheDay.pick(list, d), ArticleOfTheDay.pick(list.shuffled(), d))
 
     @Test fun overAYearEveryCategoryAppears() = assertEquals(
-        Category.entries.toSet(),
+        list.map { it.category }.toSet(),
         (0 until 365).map { ArticleOfTheDay.pick(list, d.plusDays(it.toLong()))!!.category }.toSet(),
     )
 

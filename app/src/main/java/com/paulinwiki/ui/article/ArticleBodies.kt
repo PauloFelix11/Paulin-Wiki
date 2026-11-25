@@ -29,6 +29,7 @@ import com.paulinwiki.domain.Subcategory
 import com.paulinwiki.ui.components.InfoRow
 import com.paulinwiki.ui.components.WikiImage
 import com.paulinwiki.ui.components.icon
+import com.paulinwiki.domain.PetFields
 import java.time.LocalDate
 
 /** Linhas da infobox de cada categoria. */
@@ -65,6 +66,12 @@ fun infoRowsFor(state: ArticleState, today: LocalDate, onOpenArticle: (Long) -> 
             InfoRow("Plataforma", if (sub != null && MediaLabels.hasPlatform(sub)) a.platform else ""),
             InfoRow("Status", a.status?.label ?: ""),
             InfoRow("Consumido em", a.consumedAt),
+        )
+        Category.PET -> listOf(
+            InfoRow("Nome", a.title),
+            InfoRow(PetFields.species.label, a.extras[PetFields.species.key].orEmpty()),
+            InfoRow("Apelido(s)", a.nicknames),
+            InfoRow(PetFields.age.label, a.extras[PetFields.age.key].orEmpty()),
         )
     }
 }

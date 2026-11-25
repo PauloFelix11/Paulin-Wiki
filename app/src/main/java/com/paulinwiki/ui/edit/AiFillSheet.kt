@@ -82,6 +82,8 @@ fun AiFillContent(
                 Text(
                     if (category == Category.PESSOA) {
                         "Escreva o que você lembra sobre a pessoa. A IA organiza nos campos e não inventa nada."
+                    } else if (category == Category.PET) {
+                        "Escreva o que você sabe do bichinho. A IA organiza nos campos e não inventa nada."
                     } else {
                         "A IA completa os dados públicos (com busca na web). Os campos pessoais saem só das suas anotações."
                     },
@@ -91,7 +93,7 @@ fun AiFillContent(
                 OutlinedTextField(
                     value = state.notes,
                     onValueChange = onNotes,
-                    label = { Text(if (category == Category.PESSOA) "Suas anotações" else "Suas anotações (opcional)") },
+                    label = { Text(if (category.aiNotesOnly) "Suas anotações" else "Suas anotações (opcional)") },
                     placeholder = { Text("Escreva ou dite (microfone do teclado) o que você lembra…") },
                     minLines = 5,
                     isError = state.error != null,

@@ -3,7 +3,14 @@ package com.paulinwiki.domain
 enum class Category(val label: String) {
     PESSOA("Pessoas"),
     LUGAR("Lugares"),
-    MIDIA("Mídias");
+    MIDIA("Mídias"),
+    PET("Pets");
+
+    /** Categorias sem grupo/tipo (os pets não se dividem em subcategorias). */
+    val hasSubcategories: Boolean get() = this != PET
+
+    /** Categorias pessoais: a IA usa só as anotações (sem busca na web). */
+    val aiNotesOnly: Boolean get() = this == PESSOA || this == PET
 
     /** Só pessoas podem estar em mais de um grupo (ex.: IFTM e UFU). */
     val multipleSubcategories: Boolean get() = this == PESSOA

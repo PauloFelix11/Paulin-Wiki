@@ -39,7 +39,7 @@ class HomeViewModelTest {
         val vm = HomeViewModel(repo, MemoryDailyPickStore()) { today }
         val s = vm.state.first { it.total > 0 }
         assertEquals(8, s.total)
-        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 3, Category.MIDIA to 3), s.counts)
+        assertEquals(mapOf(Category.PESSOA to 2, Category.LUGAR to 3, Category.MIDIA to 3, Category.PET to 0), s.counts)
         assertEquals(5, s.recent.size)
     }
 

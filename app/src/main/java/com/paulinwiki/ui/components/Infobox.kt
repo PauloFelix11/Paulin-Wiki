@@ -44,6 +44,8 @@ fun Infobox(
     modifier: Modifier = Modifier,
     sectionTitle: String = "Informações básicas",
     imageAspect: Float = 1f,
+    /** No lugar da imagem única (ex.: o carrossel de fotos dos pets). */
+    imageContent: (@Composable () -> Unit)? = null,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     Surface(
@@ -63,7 +65,7 @@ fun Infobox(
                 )
             }
             // Imagens verticais (pôsteres, capas de livro) ficam um pouco mais estreitas, centralizadas.
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (imageContent != null) imageContent() else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 WikiImage(
                     path = image,
                     placeholderIcon = placeholderIcon,

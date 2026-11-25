@@ -5,6 +5,7 @@ import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.MediaLabels
 import com.paulinwiki.domain.MediaStatus
 import com.paulinwiki.domain.OwnerFields
+import com.paulinwiki.domain.PetFields
 import com.paulinwiki.domain.Rating
 import com.paulinwiki.domain.Subcategory
 
@@ -55,7 +56,16 @@ object AiFields {
     fun forArticle(article: Article, sub: Subcategory? = null): List<AiField> =
         if (article.isOwner) forOwner() else forArticle(article.category, sub)
 
+    private fun extra(f: com.paulinwiki.domain.OwnerField, key: String = f.key, label: String = f.label) =
+        text(key, label, true, { it.extras[f.key].orEmpty() }) { a, v -> a.copy(extras = a.extras + (f.key to v)) }
+
     fun forArticle(category: Category, sub: Subcategory?): List<AiField> = when (category) {
+        Category.PET -> listOf(
+            extra(PetFields.species),
+            text("apelidos", "Apelido(s)", true, { it.nicknames }) { a, v -> a.copy(nicknames = v) },
+            extra(PetFields.age),
+            text("apresentacao", "Apresentação do bichinho", true, { it.description }) { a, v -> a.copy(description = v) },
+        ) + PetFields.texts.map { extra(it) }
         Category.PESSOA -> listOf(
             text("nome_completo", "Nome completo", true, { it.fullName }) { a, v -> a.copy(fullName = v) },
             text("apelidos", "Apelido(s)", true, { it.nicknames }) { a, v -> a.copy(nicknames = v) },

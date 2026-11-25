@@ -46,6 +46,8 @@ class EditScreenshotTest {
         val ids = runBlocking { SampleData.seed(repo, app.filesDir) }
         vm = EditArticleViewModel(repo, images, pick(ids), null, null)
         runBlocking { vm.state.first { it.loaded } }
+        // Lugares chegam do banco de forma assíncrona: carrega antes de montar a tela.
+        if (waitFor != null) runBlocking { kotlinx.coroutines.withTimeout(30_000) { vm.places.first { it.isNotEmpty() } } }
         compose.setContent {
             PaulinWikiTheme { Surface { EditArticleScreen(vm, onCancel = {}, onSaved = {}, onSearchCover = null) } }
         }
@@ -110,5 +112,22 @@ class EditScreenshotTest {
         compose.onNodeWithText("Jogos favoritos").assertExists()
         compose.onNodeWithText("Anotações").assertExists()
         compose.capture("edit_owner")
+    }
+
+    @Test fun edit_pet_hasItsFields_andNoType() {
+        val db = inMemoryDb()
+        val images = ImageStore(app.filesDir, app.contentResolver)
+        val repo = com.paulinwiki.data.WikiRepository(db, images) { 1_000L }
+        val v = EditArticleViewModel(repo, images, 0, Category.PET, null)
+        compose.setContent {
+            PaulinWikiTheme { Surface { EditArticleScreen(v, onCancel = {}, onSaved = {}, onSearchCover = null) } }
+        }
+        compose.onNodeWithText("Tipo").assertDoesNotExist()
+        compose.onNodeWithText("Espécie").assertExists()
+        compose.onNodeWithText("Idade aproximada").assertExists()
+        compose.onNodeWithText("História").assertExists()
+        compose.onNodeWithText("Manias e particularidades").assertExists()
+        compose.onNodeWithText("Carrossel de fotos (0/15)").assertExists()
+        compose.capture("edit_pet")
     }
 }

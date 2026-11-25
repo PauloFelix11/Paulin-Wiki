@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import com.paulinwiki.domain.OwnerField
 import com.paulinwiki.domain.OwnerFields
+import com.paulinwiki.domain.PetFields
+import com.paulinwiki.ui.components.PhotoCarousel
 import com.paulinwiki.ui.components.StarBorderWiki
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.clickable
@@ -200,6 +202,11 @@ fun ArticleScreen(
                     sub == Subcategory.ALBUM -> 1f
                     else -> 2f / 3f
                 },
+                imageContent = if (a.category == Category.PET) {
+                    { PhotoCarousel(gallery, captions, a.category.icon(), onOpen = { viewerIndex = it }) }
+                } else {
+                    null
+                },
             ) {
                 if (a.category == Category.MIDIA && a.ratingTenths != null) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -251,6 +258,8 @@ fun ArticleScreen(
                     Sections.PESSOAS_FAVORITAS -> BodyText(a.extras[OwnerFields.favoritePeople.key].orEmpty())
                     Sections.MIDIAS_FAVORITAS -> OwnerFavoriteMedia(a, state.favoriteMedia, onOpenArticle)
                     Sections.ANOTACOES -> BodyText(a.extras[OwnerFields.notes.key].orEmpty())
+                    Sections.APRESENTACAO -> BodyText(a.description)
+                    else -> PetFields.texts.firstOrNull { it.label == title }?.let { f -> BodyText(a.extras[f.key].orEmpty()) }
                 }
             }
         }

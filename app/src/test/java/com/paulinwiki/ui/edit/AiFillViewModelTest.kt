@@ -83,7 +83,7 @@ class AiFillViewModelTest {
     @Test fun missingNotes_message_withoutCallingAi() = runTest {
         val v = AiFillViewModel { _, _, _, _ -> fail("não devia chamar a IA"); error("x") }
         v.run(ana, Subcategory.IFTM)
-        assertEquals("Escreva suas anotações sobre a pessoa", (v.state.value as AiFillState.Input).error)
+        assertEquals(com.paulinwiki.ai.AiError.MissingNotes().message, (v.state.value as AiFillState.Input).error)
     }
 
     @Test fun costIsKept() = runTest {

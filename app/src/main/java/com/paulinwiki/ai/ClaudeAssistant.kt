@@ -58,7 +58,7 @@ sealed class AiError(message: String) : Exception(message) {
     class Network : AiError("Sem conexão com a internet")
     class Refused : AiError("A IA recusou este pedido")
     class NoAnswer : AiError("A IA não devolveu os campos; tente de novo")
-    class MissingNotes : AiError("Escreva suas anotações sobre a pessoa")
+    class MissingNotes : AiError("Escreva suas anotações (a IA usa só o que você escrever)")
     class MissingCaptionInput : AiError("Escreva uma instrução ou deixe a IA ver a foto")
     class Api(detail: String) : AiError("Erro da API da Anthropic: $detail")
 }
@@ -93,7 +93,7 @@ class ClaudeAssistant(
     override suspend fun fill(article: Article, sub: Subcategory?, notes: String, mentionTitles: List<String>): AiFillResult {
         val s = settings()
         val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
-        if (article.category == Category.PESSOA && notes.isBlank()) throw AiError.MissingNotes()
+        if (article.category.aiNotesOnly && notes.isBlank()) throw AiError.MissingNotes()
         val fields = AiFields.forArticle(article, sub)
         val tool = stringsTool(
             name = FILL_TOOL,
@@ -107,7 +107,7 @@ class ClaudeAssistant(
                 system = Prompts.fill(article.category, fields, owner = article.isOwner),
                 user = BetaMessageContentParam.ofString(Prompts.fillUser(article, sub, notes, fields, mentionTitles)),
                 tool = tool,
-                webSearch = article.category != Category.PESSOA,
+                webSearch = !article.category.aiNotesOnly && !article.isOwner,
             )
         }
         val allowed = fields.map { it.key }.toSet()

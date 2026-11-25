@@ -175,4 +175,30 @@ class ArticleScreenshotTest {
         assertEquals(listOf(ids.filme), opened)
         compose.onNodeWithTag("article_list").performScrollToNode(hasText("Ana Souza, desde o IFTM"))
     }
+
+    @Test fun pet_carouselAndFields() {
+        render({ it.ana }, extra = { repo, _ ->
+            val photos = (1..3).map { SampleData.image(app.filesDir, "mel$it", "M$it", 0xFFB45309.toInt(), 0xFF111111.toInt()) }
+            repo.save(
+                com.paulinwiki.data.ArticleDraft(
+                    com.paulinwiki.data.db.Article(
+                        category = com.paulinwiki.domain.Category.PET, title = "Mel", nicknames = "Melzinha",
+                        description = "Vira-lata caramelo que mora com @[Ana Souza].",
+                        extras = mapOf("especie" to "Cachorro", "idade" to "uns 4 anos", "gostos" to "Bolinha e sol da manhã", "manias" to "Gira três vezes antes de deitar"),
+                    ),
+                    emptySet(), photos, emptyList(),
+                    captions = mapOf(photos[0] to "Primeiro dia em casa"),
+                ),
+            )
+        })
+        compose.onNodeWithTag("photo_carousel").assertExists()
+        compose.onNodeWithText("Primeiro dia em casa").assertExists()
+        compose.onNodeWithText("Espécie").assertExists()
+        compose.onNodeWithText("Cachorro").assertExists()
+        compose.onNodeWithText("Idade aproximada").assertExists()
+        compose.onNodeWithText("Galeria").assertDoesNotExist()
+        compose.capture("article_pet")
+        compose.onNodeWithTag("article_list").performScrollToNode(hasText("Manias e particularidades"))
+        compose.onNodeWithText("Gira três vezes antes de deitar").assertExists()
+    }
 }

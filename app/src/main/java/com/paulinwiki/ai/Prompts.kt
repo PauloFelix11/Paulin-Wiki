@@ -19,6 +19,9 @@ object Prompts {
                 "Esta é a página do próprio Paulin (Paulo): autoavaliação, pessoas e mídias favoritas, anotações. " +
                     "Use apenas o que está nas anotações dele, escrevendo sobre ele em terceira pessoa. " +
                     "Não invente nem deduza nada. Campo sem informação nas anotações = null."
+            category == Category.PET ->
+                "Este é um bichinho de estimação da vida de Paulin. Use apenas o que está nas anotações. " +
+                    "Não invente nem deduza nada sobre o animal. Campo sem informação nas anotações = null."
             category == Category.PESSOA ->
                 "Esta é uma pessoa real da vida de Paulin. Use apenas o que está nas anotações. " +
                     "Não invente nem deduza nada sobre a pessoa. Campo sem informação nas anotações = null."
