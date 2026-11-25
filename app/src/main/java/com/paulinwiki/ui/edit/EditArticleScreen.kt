@@ -1,5 +1,9 @@
 package com.paulinwiki.ui.edit
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.InputChip
 import com.paulinwiki.domain.ArticleSummary
 import com.paulinwiki.domain.OwnerFields
 import com.paulinwiki.domain.PetFields
@@ -161,6 +165,52 @@ private fun Field(
     )
 }
 
+/**
+ * Grupos de uma pessoa: os escolhidos (com ✕ para tirar) e, no fim, "+ Adicionar outro grupo",
+ * para quem faz parte de mais de um (ex.: amigo da UFU que também trabalhou na Band).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroupPicker(selected: Set<Subcategory>, all: List<Subcategory>, onToggle: (Subcategory) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val remaining = all.filter { it !in selected }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        all.filter { it in selected }.forEach { s ->
+            InputChip(
+                selected = true,
+                onClick = { onToggle(s) },
+                label = { Text(s.label) },
+                trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Tirar do grupo ${s.label}", modifier = Modifier.size(16.dp)) },
+                colors = InputChipDefaults.inputChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            )
+        }
+        if (remaining.isNotEmpty()) {
+            Box {
+                AssistChip(
+                    onClick = { open = true },
+                    label = { Text(if (selected.isEmpty()) "+ Escolher grupo" else "+ Adicionar outro grupo") },
+                )
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    remaining.forEach { s ->
+                        DropdownMenuItem(text = { Text(s.label) }, onClick = { open = false; onToggle(s) })
+                    }
+                }
+            }
+        }
+    }
+    if (selected.size > 1) {
+        Text(
+            "A página aparece em ${selected.joinToString(" e ") { it.label }}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Autoavaliação e favoritos da página de Paulo: todos com @menções. */
 @Composable
 private fun OwnerTextFields(a: Article, articles: List<ArticleSummary>, onChange: (String, String) -> Unit) {
@@ -299,9 +349,13 @@ fun EditArticleScreen(
                     if (category == Category.PESSOA) "Grupos" else "Tipo",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Subcategory.of(category).forEach { s ->
-                        WikiChip(s in state.draft.subcategories, s.label) { vm.toggleSub(s) }
+                if (category.multipleSubcategories) {
+                    GroupPicker(state.draft.subcategories, Subcategory.of(category), vm::toggleSub)
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Subcategory.of(category).forEach { s ->
+                            WikiChip(s in state.draft.subcategories, s.label) { vm.toggleSub(s) }
+                        }
                     }
                 }
                 state.errors["subcategories"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

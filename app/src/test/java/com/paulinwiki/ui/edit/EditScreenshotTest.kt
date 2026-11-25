@@ -4,6 +4,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.onNodeWithTag
@@ -129,5 +131,22 @@ class EditScreenshotTest {
         compose.onNodeWithText("Manias e particularidades").assertExists()
         compose.onNodeWithText("Carrossel de fotos (0/15)").assertExists()
         compose.capture("edit_pet")
+    }
+
+    @Test fun person_canJoinASecondGroup_fromTheEndOfTheSelection() {
+        val db = inMemoryDb()
+        val images = ImageStore(app.filesDir, app.contentResolver)
+        val repo = com.paulinwiki.data.WikiRepository(db, images) { 1_000L }
+        val v = EditArticleViewModel(repo, images, 0, Category.PESSOA, com.paulinwiki.domain.Subcategory.UFU)
+        compose.setContent {
+            PaulinWikiTheme { Surface { EditArticleScreen(v, onCancel = {}, onSaved = {}, onSearchCover = null) } }
+        }
+        compose.onNodeWithText("+ Adicionar outro grupo").performClick()
+        compose.onNodeWithText("Band").performClick()
+        assertEquals(setOf(com.paulinwiki.domain.Subcategory.UFU, com.paulinwiki.domain.Subcategory.BAND), v.ui.draft.subcategories)
+        compose.onNodeWithText("A página aparece em UFU e Band.").assertExists()
+        compose.capture("edit_person_two_groups")
+        compose.onNodeWithContentDescription("Tirar do grupo UFU").performClick()
+        assertEquals(setOf(com.paulinwiki.domain.Subcategory.BAND), v.ui.draft.subcategories)
     }
 }
