@@ -217,4 +217,13 @@ class WikiRepositoryTest {
         repo.save(d.copy(gallery = listOf("images/b.jpg", "images/a.jpg")))
         assertEquals(listOf("Na praia", ""), db.articles().getFull(id)!!.orderedGallery.map { it.caption })
     }
+
+    @Test fun mentionsInCaptions_areLinks_andFollowRenames() = runTest {
+        val ana = repo.save(person("Ana", Subcategory.IFTM))
+        val trip = repo.save(place("Viagem").copy(gallery = listOf("images/v.jpg"), captions = mapOf("images/v.jpg" to "Com @[Ana] na praia")))
+        assertEquals(listOf(ana), repo.observeMentionTargets(trip).first().map { it.id })
+        val d = repo.loadDraft(ana)!!
+        repo.save(d.copy(article = d.article.copy(title = "Ana Souza")))
+        assertEquals(mapOf("images/v.jpg" to "Com @[Ana Souza] na praia"), repo.loadDraft(trip)!!.captions)
+    }
 }

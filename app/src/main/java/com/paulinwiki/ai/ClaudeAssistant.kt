@@ -13,7 +13,10 @@ import com.anthropic.errors.PermissionDeniedException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.ServiceUnavailableException
 import com.anthropic.errors.UnauthorizedException
+import com.anthropic.models.beta.messages.BetaBase64ImageSource
+import com.anthropic.models.beta.messages.BetaContentBlockParam
 import com.anthropic.models.beta.messages.BetaMessage
+import com.anthropic.models.beta.messages.BetaMessageContentParam
 import com.anthropic.models.beta.messages.BetaStopReason
 import com.anthropic.models.beta.messages.BetaTool
 import com.anthropic.models.beta.messages.BetaWebSearchTool20250305
@@ -24,6 +27,7 @@ import com.paulinwiki.data.db.Article
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
 import java.io.IOException
+import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -31,6 +35,19 @@ import kotlinx.coroutines.coroutineScope
 
 data class AiFillResult(val values: Map<String, String>, val costUsd: Double)
 data class AiCoverResult(val covers: List<CoverResult>, val costUsd: Double)
+data class AiCaptionResult(val caption: String, val costUsd: Double)
+
+/**
+ * Pedido de legenda para uma foto da galeria. `image` (JPEG reduzido) vai só quando a pessoa
+ * deixa a IA ver a foto. `mentionTitles`: artigos que a legenda pode citar com @[Título].
+ */
+class CaptionRequest(
+    val article: Article,
+    val image: ByteArray?,
+    val instruction: String,
+    val mentionTitles: List<String>,
+    val otherCaptions: List<String> = emptyList(),
+)
 
 sealed class AiError(message: String) : Exception(message) {
     class NoKey : AiError("Configure a chave da Anthropic em Configurações")
@@ -42,11 +59,16 @@ sealed class AiError(message: String) : Exception(message) {
     class Refused : AiError("A IA recusou este pedido")
     class NoAnswer : AiError("A IA não devolveu os campos; tente de novo")
     class MissingNotes : AiError("Escreva suas anotações sobre a pessoa")
+    class MissingCaptionInput : AiError("Escreva uma instrução ou deixe a IA ver a foto")
     class Api(detail: String) : AiError("Erro da API da Anthropic: $detail")
 }
 
 fun interface AiFiller {
     suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult
+}
+
+fun interface AiCaptioner {
+    suspend fun caption(request: CaptionRequest): AiCaptionResult
 }
 
 fun interface AiCoverFinder {
@@ -59,7 +81,7 @@ class ClaudeAssistant(
     private val clientFactory: (key: String, canceller: CallCanceller) -> AnthropicClient = { key, canceller ->
         AnthropicOkHttpClient.builder().apiKey(key).addInterceptor(canceller).build()
     },
-) : AiFiller, AiCoverFinder {
+) : AiFiller, AiCoverFinder, AiCaptioner {
 
     override suspend fun fill(article: Article, sub: Subcategory?, notes: String): AiFillResult {
         val s = settings()
@@ -76,7 +98,7 @@ class ClaudeAssistant(
                 client = client,
                 model = s.model,
                 system = Prompts.fill(article.category, fields),
-                user = Prompts.fillUser(article, sub, notes, fields),
+                user = BetaMessageContentParam.ofString(Prompts.fillUser(article, sub, notes, fields)),
                 tool = tool,
                 webSearch = article.category != Category.PESSOA,
             )
@@ -96,7 +118,7 @@ class ClaudeAssistant(
                 client = client,
                 model = s.model,
                 system = Prompts.covers(),
-                user = Prompts.coversUser(sub, title),
+                user = BetaMessageContentParam.ofString(Prompts.coversUser(sub, title)),
                 tool = coversTool(),
                 webSearch = true,
             )
@@ -114,6 +136,38 @@ class ClaudeAssistant(
             )
         }.take(6)
         return AiCoverResult(covers, cost)
+    }
+
+    override suspend fun caption(request: CaptionRequest): AiCaptionResult {
+        val s = settings()
+        val key = s.apiKey?.takeIf { it.isNotBlank() } ?: throw AiError.NoKey()
+        if (request.image == null && request.instruction.isBlank()) throw AiError.MissingCaptionInput()
+        val blocks = buildList {
+            request.image?.let { bytes ->
+                add(
+                    BetaContentBlockParam.ofImage(
+                        BetaBase64ImageSource.builder()
+                            .data(Base64.getEncoder().encodeToString(bytes))
+                            .mediaType(BetaBase64ImageSource.MediaType.IMAGE_JPEG)
+                            .build(),
+                    ),
+                )
+            }
+            add(BetaContentBlockParam.ofText(Prompts.captionUser(request)))
+        }
+        val (input, cost) = cancellable(key) { client ->
+            run(
+                client = client,
+                model = s.model,
+                system = Prompts.caption(withPhoto = request.image != null),
+                user = BetaMessageContentParam.ofContentBlockParams(blocks),
+                tool = stringsTool(CAPTION_TOOL, "Devolve a legenda da foto.", mapOf("legenda" to "A legenda, em uma ou duas frases curtas")),
+                webSearch = false,
+            )
+        }
+        val caption = (input["legenda"] as? String)?.trim().orEmpty()
+        if (caption.isEmpty()) throw AiError.NoAnswer()
+        return AiCaptionResult(caption, cost)
     }
 
     /**
@@ -148,7 +202,7 @@ class ClaudeAssistant(
         client: AnthropicClient,
         model: AiModel,
         system: String,
-        user: String,
+        user: BetaMessageContentParam,
         tool: BetaTool,
         webSearch: Boolean,
     ): Pair<Map<String, Any?>, Double> {
@@ -287,6 +341,7 @@ class ClaudeAssistant(
     companion object {
         const val FILL_TOOL = "preencher_campos"
         const val COVERS_TOOL = "propor_capas"
+        const val CAPTION_TOOL = "propor_legenda"
         const val AI_SOURCE = "IA"
         const val FALLBACK_BETA = "server-side-fallback-2026-07-01"
         private const val MAX_TOKENS = 16_000L

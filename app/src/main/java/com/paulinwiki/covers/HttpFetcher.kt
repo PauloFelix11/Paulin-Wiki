@@ -33,6 +33,6 @@ class OkHttpFetcher(
     }
 
     companion object {
-        const val USER_AGENT = "PaulinWiki/1.5 (Android personal wiki app)"
+        const val USER_AGENT = "PaulinWiki/1.6 (Android personal wiki app)"
     }
 }

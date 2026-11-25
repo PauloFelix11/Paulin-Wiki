@@ -4,6 +4,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.paulinwiki.ai.AiFields
 import com.paulinwiki.domain.Category
 import com.paulinwiki.domain.Subcategory
@@ -65,5 +67,25 @@ class AiFillScreenshotTest {
         compose.capture("ai_fill_loading")
         compose.onNodeWithText("Cancelar").performClick()
         org.junit.Assert.assertTrue(cancelled)
+    }
+
+    @Test fun caption_ai_input_andResult() {
+        var state by androidx.compose.runtime.mutableStateOf<CaptionAiState>(CaptionAiState.Input("foi na formatura"))
+        var used = false
+        compose.setContent {
+            PaulinWikiTheme {
+                Surface {
+                    CaptionAiContent(
+                        state = state, path = "images/x.jpg", index = 0, articles = emptyList(), excludeId = 0,
+                        onInstruction = {}, onUsePhoto = {}, onRun = {}, onCancel = {}, onEdit = {}, onUse = { used = true }, onBack = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Deixar a IA ver a foto").assertExists()
+        compose.capture("caption_ai_input")
+        state = CaptionAiState.Result("Formatura no IFTM com @[Ana Souza]", 0.0012)
+        compose.onNodeWithText("Usar legenda").performClick()
+        org.junit.Assert.assertTrue(used)
     }
 }

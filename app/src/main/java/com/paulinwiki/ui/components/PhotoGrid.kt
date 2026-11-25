@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
+import com.paulinwiki.domain.Mentions
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -32,12 +33,12 @@ fun PhotoGrid(paths: List<String>, onClick: (Int) -> Unit, modifier: Modifier = 
                         WikiImage(
                             path = path,
                             placeholderIcon = Icons.Filled.Face,
-                            contentDescription = caption.ifBlank { "Foto ${index + 1}" },
+                            contentDescription = Mentions.plain(caption).ifBlank { "Foto ${index + 1}" },
                             modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(CutCornerShape(4.dp)),
                         )
                         if (caption.isNotBlank()) {
                             Text(
-                                caption,
+                                mentionAnnotated(caption),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,

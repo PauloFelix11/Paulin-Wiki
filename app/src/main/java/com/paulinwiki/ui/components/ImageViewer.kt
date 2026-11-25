@@ -51,7 +51,7 @@ fun ImageViewer(paths: List<String>, start: Int, onDismiss: () -> Unit, captions
                 ) {
                     val caption = captions.getOrNull(pager.currentPage).orEmpty()
                     if (caption.isNotBlank()) {
-                        Text(caption, color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        Text(mentionAnnotated(caption), color = Color.White, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                     }
                     Text("${pager.currentPage + 1} / ${paths.size}", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 }

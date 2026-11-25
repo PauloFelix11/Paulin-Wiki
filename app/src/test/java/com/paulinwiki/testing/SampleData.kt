@@ -59,7 +59,7 @@ object SampleData {
                 setOf(Subcategory.IFTM, Subcategory.UFU),
                 listOf(image(filesDir, "ana_g1", "1", TEAL, DARK), image(filesDir, "ana_g2", "2", AMBER, DARK), image(filesDir, "ana_g3", "3", INDIGO, DARK)),
                 emptyList(),
-            ).let { d -> d.copy(captions = mapOf(d.gallery[0] to "Formatura do IFTM", d.gallery[2] to "Festa junina de 2018")) },
+            ).let { d -> d.copy(captions = mapOf(d.gallery[0] to "Formatura do IFTM", d.gallery[2] to "Festa junina de 2018 em @[Uberaba]")) },
         )
         val bruno = repo.save(
             ArticleDraft(

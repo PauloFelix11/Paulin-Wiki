@@ -49,4 +49,22 @@ object Prompts {
     """.trimIndent()
 
     fun coversUser(sub: Subcategory, title: String): String = "Tipo: ${sub.label}\nNome: $title"
+
+    fun caption(withPhoto: Boolean): String = """
+        Você escreve legendas para fotos da galeria da PaulinWiki, a wiki pessoal de Paulin.
+        $OWNER
+        ${if (withPhoto) "Olhe a foto e descreva o momento (lugar, ocasião, o que acontece). Não tente reconhecer pessoas pelo rosto: nomes só se vierem da instrução, da página ou de outras legendas." else "Você não vê a foto: escreva a legenda a partir da instrução e do contexto da página."}
+        Siga a instrução de Paulin, se houver.
+        Legenda curta (até 140 caracteres), em português do Brasil, sem aspas, sem hashtags, sem emoji.
+        Para citar um artigo da wiki, escreva exatamente @[Título] usando só os títulos da lista; cite apenas quando o artigo fizer parte da cena.
+        Ao terminar, chame a ferramenta propor_legenda exatamente uma vez.
+    """.trimIndent()
+
+    fun captionUser(r: CaptionRequest): String = buildString {
+        append("Página: ${r.article.category.label} · ${r.article.title}\n")
+        com.paulinwiki.domain.Mentions.plain(r.article.description).take(600).takeIf { it.isNotBlank() }?.let { append("Sobre a página: $it\n") }
+        r.otherCaptions.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { append("Outras legendas desta galeria: ${it.joinToString(" | ")}\n") }
+        if (r.mentionTitles.isNotEmpty()) append("Artigos que podem ser citados: ${r.mentionTitles.take(300).joinToString(", ") { "@[$it]" }}\n")
+        append("Instrução de Paulin: ${r.instruction.trim().ifEmpty { "(nenhuma)" }}")
+    }
 }

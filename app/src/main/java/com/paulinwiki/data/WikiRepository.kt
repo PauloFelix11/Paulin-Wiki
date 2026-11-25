@@ -135,7 +135,8 @@ class WikiRepository(
 
             renamedFrom?.let { old -> renameMentions(id, old, a.title) }
             val byTitle = dao.idTitles().groupBy({ it.title.folded() }, { it.id })
-            val mentioned = mentionText(a).flatMap(Mentions::titles)
+            val captions = draft.gallery.mapNotNull { draft.captions[it] }
+            val mentioned = (mentionText(a) + captions).flatMap(Mentions::titles)
                 .mapNotNull { byTitle[it.folded()]?.firstOrNull() }
                 .filter { it != id }
                 .distinct()
@@ -161,6 +162,12 @@ class WikiRepository(
                     favoriteMoment = fix(src.favoriteMoment),
                 ),
             )
+            val gallery = dao.gallery(sourceId)
+            val renamed = gallery.map { it.copy(caption = fix(it.caption)) }
+            if (renamed != gallery) {
+                dao.clearGallery(sourceId)
+                dao.insertGallery(renamed)
+            }
         }
     }
 

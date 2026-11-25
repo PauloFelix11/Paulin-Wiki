@@ -31,6 +31,17 @@ class ImageStore(
 
     fun file(path: String): File = File(filesDir, path)
 
+    /** A foto reduzida (lado maior ≤ 1024 px, JPEG) para mandar à IA: menos dados e menos custo. */
+    suspend fun jpegForAi(path: String, maxSide: Int = AI_SIDE): ByteArray = withContext(Dispatchers.IO) {
+        val bitmap = BitmapFactory.decodeFile(file(path).path) ?: throw IllegalArgumentException("Não foi possível abrir a foto")
+        val longest = maxOf(bitmap.width, bitmap.height)
+        val scaled = if (longest <= maxSide) bitmap else {
+            val r = maxSide.toFloat() / longest
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * r).toInt().coerceAtLeast(1), (bitmap.height * r).toInt().coerceAtLeast(1), true)
+        }
+        java.io.ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+    }
+
     /** Só apaga arquivos que estejam dentro de filesDir/images. */
     override fun delete(path: String) {
         val target = file(path).canonicalFile
@@ -90,6 +101,7 @@ class ImageStore(
     }
 
     companion object {
+        const val AI_SIDE = 1024
         const val MAX_SIDE = 1600
         const val QUALITY = 85
         const val DIR = "images"

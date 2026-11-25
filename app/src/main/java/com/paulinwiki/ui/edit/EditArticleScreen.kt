@@ -92,6 +92,7 @@ fun EditRouteScreen(
     coverSheet: (@Composable (vm: EditArticleViewModel, onDismiss: () -> Unit) -> Unit)? = null,
     aiSheet: (@Composable (vm: EditArticleViewModel, onDismiss: () -> Unit) -> Unit)? = null,
     onOpenSettings: () -> Unit = {},
+    captionSheet: (@Composable (vm: EditArticleViewModel, path: String, index: Int, onDismiss: () -> Unit) -> Unit)? = null,
 ) {
     val container = appContainer()
     val vm = viewModel(key = "edit-$id-${category?.name}-${initialSub?.name}") {
@@ -100,19 +101,22 @@ fun EditRouteScreen(
     var showCover by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
     var askForKey by remember { mutableStateOf(false) }
+    var captionFor by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val anthropicKey by container.settings.anthropicKey.collectAsStateWithLifecycle(initialValue = null)
     EditArticleScreen(
         vm, onCancel, onSaved = { onSaved(it, id == 0L) },
         onSearchCover = coverSheet?.let { { showCover = true } },
         onAiFill = aiSheet?.let { { if (anthropicKey != null) showAi = true else askForKey = true } },
+        onAiCaption = captionSheet?.let { { path, i -> if (anthropicKey != null) captionFor = path to i else askForKey = true } },
     )
     if (showCover && coverSheet != null) coverSheet(vm) { showCover = false }
     if (showAi && aiSheet != null) aiSheet(vm) { showAi = false }
+    captionFor?.let { (path, i) -> captionSheet?.invoke(vm, path, i) { captionFor = null } }
     if (askForKey) {
         AlertDialog(
             onDismissRequest = { askForKey = false },
             title = { Text("Configure a IA") },
-            text = { Text("Para usar o “Preencher com IA”, cadastre a chave da API da Anthropic em Configurações.") },
+            text = { Text("Para usar a IA (“Preencher com IA” e legendas), cadastre a chave da API da Anthropic em Configurações.") },
             confirmButton = { TextButton(onClick = { askForKey = false; onOpenSettings() }) { Text("Abrir Configurações") } },
             dismissButton = { TextButton(onClick = { askForKey = false }) { Text("Agora não") } },
         )
@@ -199,6 +203,7 @@ fun EditArticleScreen(
     onSaved: (Long) -> Unit,
     onSearchCover: (() -> Unit)?,
     onAiFill: (() -> Unit)? = null,
+    onAiCaption: ((path: String, index: Int) -> Unit)? = null,
 ) {
     val state = vm.ui
     val people by vm.people.collectAsStateWithLifecycle()
@@ -403,15 +408,15 @@ fun EditArticleScreen(
                                     modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape),
                                 ) { Icon(Icons.Filled.Close, contentDescription = "Remover foto ${i + 1}", tint = Color.White, modifier = Modifier.size(16.dp)) }
                             }
-                            OutlinedTextField(
-                                value = state.draft.captions[path].orEmpty(),
-                                onValueChange = { vm.setCaption(path, it) },
-                                label = { Text("Legenda da foto ${i + 1}") },
-                                placeholder = { Text("Opcional") },
-                                minLines = 2,
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(Modifier.weight(1f)) {
+                                MentionField(
+                                    "Legenda da foto ${i + 1}", state.draft.captions[path].orEmpty(), { vm.setCaption(path, it) },
+                                    allArticles, a.id, minLines = 2, showHint = i == 0,
+                                )
+                                if (onAiCaption != null) {
+                                    TextButton(onClick = { onAiCaption(path, i) }) { Text("✨ Legenda com IA") }
+                                }
+                            }
                         }
                     }
                 }

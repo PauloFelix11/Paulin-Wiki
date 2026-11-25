@@ -103,4 +103,13 @@ class ImageStoreTest {
     fun importBytes_rejectsNonImage() = runTest {
         store.importBytes(Random(1).nextBytes(512))
     }
+
+    @Test fun jpegForAi_isSmallerJpeg() = runTest {
+        val path = store.importBytes(bitmapBytes(4000, 3000))
+        val bytes = store.jpegForAi(path)
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        assertEquals(1024 to 768, o.outWidth to o.outHeight)
+        assertEquals("image/jpeg", o.outMimeType)
+    }
 }

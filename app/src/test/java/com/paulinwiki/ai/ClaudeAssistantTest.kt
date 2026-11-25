@@ -197,4 +197,32 @@ class ClaudeAssistantTest {
         expect<AiError.Network> { a.fill(filme, Subcategory.FILME, "") }
         assertEquals(0, server.requestCount)
     }
+
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3)
+
+    @Test fun caption_withPhoto_sendsImage_instruction_andMentionTitles() = runTest {
+        ok("tool_use_legenda.json")
+        val r = assistant().caption(CaptionRequest(ana, jpeg, "foi na formatura", listOf("Ana Souza", "Uberaba"), otherCaptions = listOf("Festa junina")))
+        assertEquals("Formatura no IFTM com @[Ana Souza]", r.caption)
+        assertTrue(r.costUsd > 0)
+        val b = body()
+        assertTrue(b, "\"type\":\"image\"" in b && "\"media_type\":\"image/jpeg\"" in b)
+        assertTrue(b, java.util.Base64.getEncoder().encodeToString(jpeg) in b)
+        assertTrue(b, "foi na formatura" in b && "@[Uberaba]" in b && "Festa junina" in b)
+        assertTrue(b, "\"name\":\"propor_legenda\"" in b)
+        assertFalse(b, "web_search" in b)
+    }
+
+    @Test fun caption_promptOnly_hasNoImage() = runTest {
+        ok("tool_use_legenda.json")
+        assistant().caption(CaptionRequest(ana, null, "nós dois no show", emptyList()))
+        val b = body()
+        assertFalse(b, "\"type\":\"image\"" in b)
+        assertTrue(b, "nós dois no show" in b)
+    }
+
+    @Test fun caption_withoutPhotoNorInstruction_failsWithoutRequest() = runTest {
+        expect<AiError.MissingCaptionInput> { assistant().caption(CaptionRequest(ana, null, "  ", emptyList())) }
+        assertEquals(0, server.requestCount)
+    }
 }

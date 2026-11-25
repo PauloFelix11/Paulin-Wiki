@@ -76,6 +76,9 @@ fun MentionField(
     articles: List<ArticleSummary>,
     excludeId: Long,
     hint: String? = null,
+    minLines: Int = 3,
+    showHint: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     // O texto pode mudar de fora (IA, rascunho restaurado): o cursor vai para o fim.
@@ -84,7 +87,7 @@ fun MentionField(
     val suggestions = query?.let { mentionSuggestions(articles, it.text, excludeId) }.orEmpty()
     val highlight = MaterialTheme.colorScheme.primary
 
-    Column {
+    Column(modifier) {
         OutlinedTextField(
             value = current,
             onValueChange = { v ->
@@ -92,9 +95,9 @@ fun MentionField(
                 if (v.text != value) onChange(v.text)
             },
             label = { Text(label) },
-            supportingText = { Text(listOfNotNull(hint, MENTION_HINT).joinToString(" · ")) },
+            supportingText = listOfNotNull(hint, MENTION_HINT.takeIf { showHint }).takeIf { it.isNotEmpty() }?.let { parts -> { Text(parts.joinToString(" · ")) } },
             visualTransformation = remember(highlight) { MentionHighlight(highlight) },
-            minLines = 3,
+            minLines = minLines,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
