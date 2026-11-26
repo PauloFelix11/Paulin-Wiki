@@ -86,6 +86,7 @@ fun SettingsRouteScreen() {
             onSaveAnthropicKey = vm::saveAnthropicKey,
             onSelectModel = vm::setAiModel,
             onSaveRawgKey = vm::saveRawgKey,
+            sync = rememberSyncUi(),
         )
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -112,6 +113,7 @@ fun SettingsContent(
     onSaveAnthropicKey: (String) -> Unit = {},
     onSelectModel: (AiModel) -> Unit = {},
     onSaveRawgKey: (String) -> Unit = {},
+    sync: SyncUi? = null,
 ) {
     var key by remember { mutableStateOf("") }
     var rawgKey by remember { mutableStateOf("") }
@@ -122,6 +124,11 @@ fun SettingsContent(
     ) {
         Text("Configurações", style = MaterialTheme.typography.headlineMedium)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        if (sync != null) {
+            Heading("Sincronizar com o Google Drive")
+            SyncSection(sync)
+        }
 
         Heading("Busca de capas")
         Text(
@@ -204,8 +211,8 @@ fun SettingsContent(
 
         Heading("Backup")
         Text(
-            "Seus dados ficam só neste celular. Exporte um backup de vez em quando e guarde o arquivo " +
-                "(por exemplo, no Google Drive). Ele leva todas as páginas e fotos.",
+            "Além da sincronização, você pode exportar um arquivo de backup com todas as páginas e fotos. " +
+                "O mesmo arquivo abre no site.",
             style = MaterialTheme.typography.bodyMedium,
         )
         ArcadeButton(onClick = onExport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup") }

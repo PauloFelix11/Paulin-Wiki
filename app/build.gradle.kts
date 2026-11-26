@@ -24,8 +24,8 @@ android {
         applicationId = "com.paulinwiki"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "1.10.0"
+        versionCode = 16
+        versionName = "1.11.0"
     }
 
     signingConfigs {
@@ -82,6 +82,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.play.services.auth)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)

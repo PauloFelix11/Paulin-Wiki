@@ -1,0 +1,1 @@
+{ "name": "PaulinWiki", "short_name": "PaulinWiki", "start_url": "./", "display": "standalone", "background_color": "#07090A", "theme_color": "#07090A", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

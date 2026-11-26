@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore, com.paulinwiki.notify.NotifiedStore {
+class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore, com.paulinwiki.notify.NotifiedStore, com.paulinwiki.sync.SyncPrefs {
     constructor(context: Context) : this(context.settingsDataStore)
 
     val tmdbKey: Flow<String?> = store.data.map { it[TMDB_KEY]?.takeIf(String::isNotBlank) }
@@ -77,7 +77,28 @@ class SettingsStore(private val store: DataStore<Preferences>) : DailyPickStore,
         }
     }
 
+    override suspend fun syncEnabled(): Boolean = store.data.first()[SYNC_ENABLED] == true
+    override suspend fun setSyncEnabled(enabled: Boolean) { store.edit { it[SYNC_ENABLED] = enabled } }
+    val syncEnabledFlow: Flow<Boolean> = store.data.map { it[SYNC_ENABLED] == true }
+
+    override suspend fun syncState(): com.paulinwiki.sync.SyncState {
+        val p = store.data.first()
+        return com.paulinwiki.sync.SyncState(p[SYNC_VERSION], p[SYNC_HASH], p[SYNC_AT])
+    }
+
+    override suspend fun saveSyncState(s: com.paulinwiki.sync.SyncState) {
+        store.edit { p ->
+            if (s.lastVersion == null) p.remove(SYNC_VERSION) else p[SYNC_VERSION] = s.lastVersion
+            if (s.lastHash == null) p.remove(SYNC_HASH) else p[SYNC_HASH] = s.lastHash
+            if (s.lastSyncAt == null) p.remove(SYNC_AT) else p[SYNC_AT] = s.lastSyncAt
+        }
+    }
+
     private companion object {
+        val SYNC_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("sync_enabled")
+        val SYNC_VERSION = stringPreferencesKey("sync_last_version")
+        val SYNC_HASH = stringPreferencesKey("sync_last_hash")
+        val SYNC_AT = longPreferencesKey("sync_last_at")
         val NOTIFIED_DATE = stringPreferencesKey("birthday_notified_date")
         val NOTIFIED_IDS = stringPreferencesKey("birthday_notified_ids")
         val AOTD_DATE = stringPreferencesKey("article_of_the_day_date")

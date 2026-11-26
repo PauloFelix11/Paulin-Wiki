@@ -7,3 +7,9 @@ local.properties
 captures/
 .kotlin/
 dist/
+node_modules/
+web/dist/
+*.tsbuildinfo
+# Chave de assinatura do app: nunca no git (guarde uma cópia em lugar seguro).
+keystore/
+*.jks

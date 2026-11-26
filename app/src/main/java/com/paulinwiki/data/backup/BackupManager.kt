@@ -30,15 +30,53 @@ class BackupManager(
     private val dao = db.articles()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** Os dados atuais, no formato do backup (usado também pela sincronização com o Drive). */
+    suspend fun snapshot(): BackupData = BackupData(
+        exportedAt = clock(),
+        articles = dao.allArticles(),
+        subcategories = dao.allSubcategories(),
+        gallery = dao.allGallery(),
+        links = dao.allLinks(),
+        groupIntros = dao.allGroupIntros(),
+    )
+
+    fun encode(data: BackupData): String = json.encodeToString(BackupData.serializer(), data)
+
+    /** Lê e valida um data.json (as mesmas regras do backup). */
+    fun decode(text: String): BackupData = decode(text.toByteArray())
+
+    /** Todas as fotos que os dados usam ("images/<nome>"). */
+    fun referencedImages(d: BackupData): Set<String> = (
+        d.articles.mapNotNull { it.imagePath } + d.gallery.map { it.path } + d.groupIntros.mapNotNull { it.imagePath } +
+            d.articles.flatMap { a -> a.characters.mapNotNull { it.imagePath } }
+        ).toSet()
+
+    /**
+     * Troca tudo pelos dados recebidos. As fotos que faltam já devem estar em `stagedImages`
+     * (copiadas antes, sem apagar nada); as que ninguém usa mais são apagadas no fim.
+     */
+    suspend fun replaceAll(d: BackupData, stagedImages: File?) = withContext(Dispatchers.IO + NonCancellable) {
+        val imagesDir = File(filesDir, IMAGES).apply { mkdirs() }
+        stagedImages?.listFiles()?.forEach { it.copyTo(File(imagesDir, it.name), overwrite = true) }
+        try {
+            db.withTransaction {
+                dao.deleteAllArticles()
+                dao.insertArticles(d.articles)
+                dao.insertAllSubcategories(d.subcategories)
+                dao.insertAllGallery(d.gallery)
+                dao.insertAllLinks(d.links)
+                dao.deleteAllGroupIntros()
+                dao.insertAllGroupIntros(d.groupIntros)
+            }
+        } catch (e: SQLiteException) {
+            removeUnreferencedImages()
+            throw BackupException(INVALID)
+        }
+        removeUnreferencedImages()
+    }
+
     suspend fun export(out: OutputStream) = withContext(Dispatchers.IO) {
-        val data = BackupData(
-            exportedAt = clock(),
-            articles = dao.allArticles(),
-            subcategories = dao.allSubcategories(),
-            gallery = dao.allGallery(),
-            links = dao.allLinks(),
-            groupIntros = dao.allGroupIntros(),
-        )
+        val data = snapshot()
         val images = (
             data.articles.mapNotNull { it.imagePath } + data.gallery.map { it.path } + data.groupIntros.mapNotNull { it.imagePath } +
                 data.articles.flatMap { a -> a.characters.mapNotNull { it.imagePath } }

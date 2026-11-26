@@ -18,6 +18,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.paulinwiki.sync.DriveRest
+import com.paulinwiki.sync.DriveSync
+import com.paulinwiki.sync.GoogleDriveAuth
+import com.paulinwiki.sync.SyncEngine
 import okhttp3.OkHttpClient
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -46,6 +51,22 @@ class AppContainer(val context: Context) {
         ClaudeAssistant(settings = { AiSettings(settings.anthropicKey.first(), settings.aiModel.first()) })
     }
     val backup: BackupManager by lazy { BackupManager(database, context.filesDir, context.cacheDir) }
+    val driveAuth: GoogleDriveAuth by lazy { GoogleDriveAuth(context) }
+    val driveSync: DriveSync by lazy {
+        DriveSync(context, driveAuth, settings) {
+            SyncEngine(DriveRest(token = { driveAuth.token() }), backup, settings, context.filesDir, context.cacheDir)
+        }
+    }
+
+    /** Qualquer mudança nos dados agenda uma sincronização com o Drive (se estiver ligada). */
+    fun watchChangesForSync() {
+        appScope.launch {
+            driveSync.init()
+            database.invalidationTracker
+                .createFlow("articles", "article_subcategories", "gallery_images", "article_links", "group_intros", emitInitialState = false)
+                .collect { if (settings.syncEnabled()) driveSync.soon() }
+        }
+    }
 }
 
 class PaulinWikiApp : Application(), SingletonImageLoader.Factory {
@@ -60,6 +81,7 @@ class PaulinWikiApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.watchChangesForSync()
     }
 }
 

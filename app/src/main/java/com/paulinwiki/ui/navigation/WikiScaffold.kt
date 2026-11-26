@@ -93,6 +93,7 @@ fun WikiScaffold(navController: NavHostController, openArticle: Long? = null, on
         destination?.hasRoute(CategoryRoute::class) == true -> selectedTab = entry!!.toRoute<CategoryRoute>().category
     }
     var menuOpen by remember { mutableStateOf(false) }
+    com.paulinwiki.ui.settings.SyncConflictDialog()
 
     Scaffold(
         // Telas cheias (edição, busca) têm o próprio Scaffold e cuidam das barras do sistema.

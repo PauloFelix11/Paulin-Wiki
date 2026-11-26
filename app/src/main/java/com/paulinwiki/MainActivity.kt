@@ -35,6 +35,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Sincroniza com o Drive ao abrir e ao sair do app.
+    override fun onStart() {
+        super.onStart()
+        (application as PaulinWikiApp).container.driveSync.soon(delaySeconds = 0)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        (application as PaulinWikiApp).container.driveSync.soon(delaySeconds = 0)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.articleId()?.let { openArticle = it }
