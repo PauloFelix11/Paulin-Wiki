@@ -23,6 +23,22 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class DriveAuthException(message: String) : IOException(message)
 
+/** Explica em português uma resposta de erro da API do Drive. */
+fun driveErrorMessage(code: Int, body: String): String {
+    val reasons = Regex("\"(reason|status)\"\\s*:\\s*\"([A-Za-z_]+)\"").findAll(body).map { it.groupValues[2] }.toSet()
+    return when {
+        "accessNotConfigured" in reasons || "SERVICE_DISABLED" in reasons ->
+            "A Google Drive API não está ativada no projeto do Google Cloud (APIs e serviços → Biblioteca → Google Drive API → Ativar)."
+        "insufficientPermissions" in reasons || "ACCESS_TOKEN_SCOPE_INSUFFICIENT" in reasons || "PERMISSION_DENIED" in reasons && code == 403 ->
+            "O Google não deu acesso ao Drive. Toque em Desconectar, conecte de novo e marque a permissão do Google Drive."
+        "storageQuotaExceeded" in reasons -> "Seu Google Drive está cheio."
+        code == 429 || "rateLimitExceeded" in reasons || "userRateLimitExceeded" in reasons ->
+            "O Drive pediu uma pausa. A sincronização tenta de novo daqui a pouco."
+        code >= 500 -> "O Google Drive está com problemas agora (erro $code). Tenta de novo mais tarde."
+        else -> "O Drive recusou o pedido (erro $code)."
+    }
+}
+
 /**
  * API REST v3 do Drive com o escopo drive.file (só o que o próprio PaulinWiki criou).
  * O site e o app usam o mesmo projeto do Google Cloud, então veem a mesma pasta.
@@ -41,10 +57,14 @@ class DriveRest(
         val t = token()
         val req = Request.Builder().header("Authorization", "Bearer $t").apply(build).build()
         http.newCall(req).execute().use { r ->
-            if (r.code == 401) throw DriveAuthException("Entre de novo na conta Google")
-            if (!r.isSuccessful) throw IOException("Drive: HTTP ${r.code}")
+            check(r)
             r.body.string()
         }
+    }
+
+    private fun check(r: okhttp3.Response) {
+        if (r.code == 401) throw DriveAuthException("Entre de novo na conta Google")
+        if (!r.isSuccessful) throw IOException(driveErrorMessage(r.code, runCatching { r.body.string() }.getOrDefault("")))
     }
 
     private fun obj(text: String): JsonObject = json.parseToJsonElement(text).jsonObject
@@ -86,8 +106,7 @@ class DriveRest(
     override suspend fun downloadTo(fileId: String, target: File) = withContext(Dispatchers.IO) {
         val req = Request.Builder().url("$api/$fileId?alt=media").header("Authorization", "Bearer ${token()}").build()
         http.newCall(req).execute().use { r ->
-            if (r.code == 401) throw DriveAuthException("Entre de novo na conta Google")
-            if (!r.isSuccessful) throw IOException("Drive: HTTP ${r.code}")
+            check(r)
             target.outputStream().use { out -> r.body.byteStream().copyTo(out) }
         }
         Unit

@@ -63,11 +63,15 @@ fun rememberSyncUi(): SyncUi {
     val status by sync.status.collectAsStateWithLifecycle()
     val scope = container.appScope
     val login = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        scope.launch { sync.onSignInResult(r.data) }
+        scope.launch { sync.onSignInResult(r.resultCode, r.data) }
     }
+    // Só esta tela abre o login do Google, e uma vez por pedido.
     LaunchedEffect(status) {
         val s = status
-        if (s is SyncStatus.PrecisaEntrar && s.fromUser) login.launch(IntentSenderRequest.Builder(s.intent).build())
+        if (s is SyncStatus.PrecisaEntrar && s.fromUser) {
+            sync.signInLaunched()
+            login.launch(IntentSenderRequest.Builder(s.intent).build())
+        }
     }
     return SyncUi(
         status = status,
@@ -117,18 +121,22 @@ private fun ConflictButtons(onChoose: (Prefer) -> Unit) {
 /** Aviso que aparece em qualquer tela quando há conflito (até a pessoa decidir ou adiar). */
 @Composable
 fun SyncConflictDialog() {
-    val ui = rememberSyncUi()
+    // Não usa rememberSyncUi: o login do Google é aberto só pela tela de Configurações.
+    val container = appContainer()
+    val sync = container.driveSync
+    val status by sync.status.collectAsStateWithLifecycle()
+    val choose = { p: Prefer -> container.appScope.launch { sync.run(p) }; Unit }
     var postponed by remember { mutableStateOf(false) }
-    if (ui.status != SyncStatus.Conflito) { postponed = false; return }
+    if (status != SyncStatus.Conflito) { postponed = false; return }
     if (postponed) return
     AlertDialog(
         onDismissRequest = { postponed = true },
         title = { Text("Qual versão fica?") },
         text = { Text("O celular e o Drive (site) têm mudanças diferentes. A versão escolhida substitui a outra.") },
-        confirmButton = { TextButton(onClick = { ui.onChoose(Prefer.REMOTE) }) { Text("A do Drive") } },
+        confirmButton = { TextButton(onClick = { choose(Prefer.REMOTE) }) { Text("A do Drive") } },
         dismissButton = {
             Column {
-                TextButton(onClick = { ui.onChoose(Prefer.LOCAL) }) { Text("A deste celular") }
+                TextButton(onClick = { choose(Prefer.LOCAL) }) { Text("A deste celular") }
                 TextButton(onClick = { postponed = true }) { Text("Decidir depois") }
             }
         },

@@ -62,6 +62,11 @@ class DriveRestTest {
         assertNull(drive.findData("root"))
     }
 
+    @Test fun erroDoDriveViraMensagemClara() = runBlocking {
+        json("""{"error":{"code":403,"errors":[{"reason":"accessNotConfigured"}]}}""", code = 403)
+        try { drive.downloadText("x"); fail() } catch (e: java.io.IOException) { assertTrue(e.message!!.contains("Google Drive API")) }
+    }
+
     @Test fun loginVencido() = runBlocking {
         json("{}", code = 401)
         try { drive.downloadText("x"); fail() } catch (e: DriveAuthException) { }

@@ -12,6 +12,32 @@ export const DATA_NAME = 'data.json'
 
 export class DriveAuthError extends Error {}
 
+/** Explica em português uma resposta de erro da API do Drive. */
+export function driveErrorMessage(code: number, body: string): string {
+  const reasons = new Set([...body.matchAll(/"(?:reason|status)"\s*:\s*"([A-Za-z_]+)"/g)].map((m) => m[1]))
+  if (reasons.has('accessNotConfigured') || reasons.has('SERVICE_DISABLED'))
+    return 'A Google Drive API não está ativada no projeto do Google Cloud (APIs e serviços → Biblioteca → Google Drive API → Ativar).'
+  if (reasons.has('insufficientPermissions') || reasons.has('ACCESS_TOKEN_SCOPE_INSUFFICIENT') || (reasons.has('PERMISSION_DENIED') && code === 403))
+    return 'O Google não deu acesso ao Drive. Toque em Desconectar, conecte de novo e marque a permissão do Google Drive.'
+  if (reasons.has('storageQuotaExceeded')) return 'Seu Google Drive está cheio.'
+  if (code === 429 || reasons.has('rateLimitExceeded') || reasons.has('userRateLimitExceeded'))
+    return 'O Drive pediu uma pausa. Tente de novo daqui a pouco.'
+  if (code >= 500) return `O Google Drive está com problemas agora (erro ${code}). Tente de novo mais tarde.`
+  return `O Drive recusou o pedido (erro ${code}).`
+}
+
+/** Explica um erro do login do Google no navegador. */
+export function googleLoginMessage(error: string | undefined): string {
+  switch (error) {
+    case 'popup_closed': case 'access_denied': return 'Login cancelado.'
+    case 'popup_failed_to_open': return 'O navegador bloqueou a janela do Google. Permita pop-ups deste site e tente de novo.'
+    case 'no_drive_scope': return 'O Google não deu acesso ao Drive: na janela do Google, deixe marcada a permissão do Google Drive.'
+    case 'idpiframe_initialization_failed': case 'invalid_client': case 'unauthorized_client':
+      return 'O Google recusou este site. Confira o ID de cliente e se https://paulofelix11.github.io está em "Origens JavaScript autorizadas".'
+    default: return error ? `O Google recusou o login (${error}).` : 'Login cancelado.'
+  }
+}
+
 type Fetch = typeof fetch
 
 /** Chamadas REST ao Drive. `token()` devolve um token válido (ou lança DriveAuthError). */
@@ -21,8 +47,8 @@ export class DriveRest implements DriveApi {
   private async req(url: string, init: RequestInit = {}): Promise<Response> {
     const t = await this.token()
     const r = await this.f(url, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` } })
-    if (r.status === 401) throw new DriveAuthError('Entre de novo na conta Google')
-    if (!r.ok) throw new Error(`Drive: HTTP ${r.status}`)
+    if (r.status === 401) { googleAuth.forget(); throw new DriveAuthError('Entre de novo na conta Google') }
+    if (!r.ok) throw new Error(driveErrorMessage(r.status, await r.text().catch(() => '')))
     return r
   }
 
@@ -100,10 +126,10 @@ export class DriveRest implements DriveApi {
 }
 
 // ---------- Login (Google Identity Services) ----------
-interface TokenResponse { access_token?: string; expires_in?: number; error?: string }
+interface TokenResponse { access_token?: string; expires_in?: number; error?: string; scope?: string }
 interface TokenClient { requestAccessToken(o?: { prompt?: string }): void; callback: (r: TokenResponse) => void }
 declare global {
-  interface Window { google?: { accounts: { oauth2: { initTokenClient(c: { client_id: string; scope: string; callback: (r: TokenResponse) => void }): TokenClient; revoke(t: string, done?: () => void): void } } } }
+  interface Window { google?: { accounts: { oauth2: { initTokenClient(c: { client_id: string; scope: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type?: string; message?: string }) => void }): TokenClient; revoke(t: string, done?: () => void): void } } } }
 }
 
 const TOKEN_KEY = 'paulinwiki.google.token'
@@ -134,14 +160,21 @@ export const googleAuth = {
     return new Promise((resolve, reject) => {
       const client = window.google!.accounts.oauth2.initTokenClient({
         client_id: clientId, scope: DRIVE_SCOPE,
+        error_callback: (e) => reject(new Error(googleLoginMessage(e.type))),
         callback: (r) => {
-          if (!r.access_token) { reject(new DriveAuthError(r.error ?? 'Login cancelado')); return }
+          if (!r.access_token) { reject(new Error(googleLoginMessage(r.error))); return }
+          // Na tela do Google dá para desmarcar o acesso ao Drive.
+          if (r.scope !== undefined && !r.scope.split(' ').includes(DRIVE_SCOPE)) { reject(new Error(googleLoginMessage('no_drive_scope'))); return }
           try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: r.access_token, until: Date.now() + (r.expires_in ?? 3600) * 1000 })) } catch { /* nada */ }
           resolve(r.access_token)
         },
       })
+      // Sem isto, fechar a janela do Google deixava o botão esperando para sempre.
       client.requestAccessToken({ prompt: '' })
     })
+  },
+  forget() {
+    try { localStorage.removeItem(TOKEN_KEY) } catch { /* nada */ }
   },
   signOut() {
     const t = googleAuth.cached()
