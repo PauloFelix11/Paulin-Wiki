@@ -37,15 +37,49 @@ export async function exportZip(): Promise<Blob> {
   return zip.generateAsync({ type: 'blob' })
 }
 
-export async function inspectZip(file: Blob): Promise<{ articles: number; images: number; exportedAt: number }> {
+/** Backup .zip começa com "PK"; o resto é tratado como o data.json sozinho (ex.: baixado da pasta PaulinWiki do Drive). */
+function readAs(file: Blob, kind: 'buffer' | 'text'): Promise<ArrayBuffer | string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result as ArrayBuffer | string)
+    r.onerror = () => reject(new Error(INVALID))
+    if (kind === 'buffer') r.readAsArrayBuffer(file); else r.readAsText(file, 'utf-8')
+  })
+}
+
+async function isZip(file: Blob): Promise<boolean> {
+  const b = new Uint8Array((await readAs(file.slice(0, 2), 'buffer')) as ArrayBuffer)
+  return b.length === 2 && b[0] === 0x50 && b[1] === 0x4b
+}
+
+async function readJsonFile(file: Blob): Promise<BackupData> {
+  let text = (await readAs(file, 'text')) as string
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1)
+  try { return validateData(JSON.parse(text)) } catch (e) { throw e instanceof SyntaxError ? new Error(INVALID) : e }
+}
+
+export interface ImportInfo { articles: number; images: number; exportedAt: number; onlyData: boolean; missingImages: number }
+
+export async function inspectZip(file: Blob): Promise<ImportInfo> {
+  if (!(await isZip(file))) {
+    const d = await readJsonFile(file)
+    const have = new Set(await imageStore.keys())
+    const missingImages = [...referencedImages(d)].filter((p) => !have.has(p)).length
+    return { articles: d.articles.length, images: 0, exportedAt: d.exportedAt, onlyData: true, missingImages }
+  }
   const zip = await JSZip.loadAsync(file)
   const json = zip.file('data.json')
   if (!json) throw new Error(INVALID)
   const d = validateData(JSON.parse(await json.async('string')))
-  return { articles: d.articles.length, images: Object.keys(zip.files).filter((n) => IMAGE_ENTRY.test(n)).length, exportedAt: d.exportedAt }
+  return { articles: d.articles.length, images: Object.keys(zip.files).filter((n) => IMAGE_ENTRY.test(n)).length, exportedAt: d.exportedAt, onlyData: false, missingImages: 0 }
 }
 
 export async function importZip(file: Blob) {
+  if (!(await isZip(file))) {
+    // Só o data.json: as fotos que já estão aqui continuam; as que faltam voltam do Drive na próxima sincronização.
+    await store.replaceAll(await readJsonFile(file))
+    return
+  }
   const zip = await JSZip.loadAsync(file)
   for (const name of Object.keys(zip.files)) {
     if (zip.files[name].dir) { if (name !== 'images/') throw new Error(INVALID); continue }

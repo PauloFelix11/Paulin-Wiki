@@ -79,7 +79,7 @@ fun SettingsRouteScreen() {
             version = BuildConfig.VERSION_NAME,
             onSaveKey = vm::saveKey,
             onExport = { exportLauncher.launch(vm.suggestedFileName()) },
-            onImport = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
+            onImport = { importLauncher.launch(IMPORT_TYPES) },
             onConfirmImport = vm::confirmImport,
             onCancelImport = vm::cancelImport,
             onOpenUrl = { openExternal(context, it) },
@@ -91,6 +91,23 @@ fun SettingsRouteScreen() {
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
+
+/** Backup .zip do app/site ou só o data.json (ex.: baixado da pasta PaulinWiki do Drive). */
+val IMPORT_TYPES = arrayOf(
+    "application/zip", "application/x-zip-compressed", "application/octet-stream",
+    "application/json", "text/json", "text/plain",
+)
+
+fun importQuestion(info: com.paulinwiki.data.backup.BackupInfo, date: String): String =
+    if (info.onlyData) {
+        "Substituir todos os dados atuais pelos deste arquivo? (${info.articles} páginas, de $date)\n\n" +
+            "O arquivo .json traz só os textos, sem fotos. " +
+            (if (info.missingImages == 0) "Todas as fotos que ele usa já estão neste celular."
+            else "${info.missingImages} fotos não estão neste celular: elas voltam do Google Drive na próxima sincronização (se ela estiver ligada).") +
+            "\n\nIsso não pode ser desfeito."
+    } else {
+        "Substituir todos os dados atuais por este backup? (${info.articles} páginas, ${info.images} fotos, de $date)\n\nIsso não pode ser desfeito."
+    }
 
 @Composable
 private fun Heading(text: String) {
@@ -212,7 +229,7 @@ fun SettingsContent(
         Heading("Backup")
         Text(
             "Além da sincronização, você pode exportar um arquivo de backup com todas as páginas e fotos. " +
-                "O mesmo arquivo abre no site.",
+                "O mesmo arquivo abre no site. A importação aceita o backup .zip ou o data.json da pasta PaulinWiki do Drive.",
             style = MaterialTheme.typography.bodyMedium,
         )
         ArcadeButton(onClick = onExport, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Exportar backup") }
@@ -228,7 +245,7 @@ fun SettingsContent(
             onDismissRequest = onCancelImport,
             title = { Text("Restaurar backup?") },
             text = {
-                Text("Substituir todos os dados atuais por este backup? (${info.articles} páginas, ${info.images} fotos, de $date)\n\nIsso não pode ser desfeito.")
+                Text(importQuestion(info, date))
             },
             confirmButton = { TextButton(onClick = onConfirmImport) { Text("Substituir") } },
             dismissButton = { TextButton(onClick = onCancelImport) { Text("Cancelar") } },

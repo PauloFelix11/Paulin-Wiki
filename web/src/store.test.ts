@@ -81,3 +81,21 @@ describe('WikiStore', () => {
     expect(n).toBe(1)
   })
 })
+
+describe('importar só o data.json', () => {
+  it('aceita o data.json do Drive e mantém as fotos que já estão aqui', async () => {
+    await resetForTests()
+    const { store } = await import('./store')
+    const { importZip, inspectZip } = await import('./backup')
+    await store.load()
+    await imageStore.put('images/a.jpg', new Blob(['A']))
+    const data = normalizeData({ version: 1, exportedAt: 5, articles: [{ ...newArticle('PESSOA', { title: 'Ana' }), id: 1, imagePath: 'images/a.jpg' }, { ...newArticle('PESSOA', { title: 'Bia' }), id: 2, imagePath: 'images/b.jpg' }] } as unknown as BackupData)
+    const file = new Blob(['﻿' + JSON.stringify(data)], { type: 'application/json' })
+    const info = await inspectZip(file)
+    expect(info).toMatchObject({ onlyData: true, articles: 2, missingImages: 1 })
+    await importZip(file)
+    expect(store.summaries().map((x) => x.title).sort()).toEqual(['Ana', 'Bia'])
+    expect(await imageStore.get('images/a.jpg')).toBeTruthy()
+    await expect(inspectZip(new Blob(['não é backup']))).rejects.toThrow('Arquivo de backup inválido')
+  })
+})

@@ -42,8 +42,26 @@ export class SyncEngine {
    * a tela pergunta e chama de novo com `prefer`.
    */
   async sync(prefer?: 'local' | 'remote'): Promise<SyncResult> {
-    const st = this.state.load()
     const { folderId, imagesId } = await this.drive.ensureFolders()
+    const result = await this.round(prefer, folderId, imagesId)
+    if (result === 'em-dia' || result === 'enviado') await this.fetchMissingImages(imagesId)
+    return result
+  }
+
+  /** Fotos que os dados usam mas não estão neste navegador (ex.: depois de importar só o data.json) e que existem no Drive. */
+  private async fetchMissingImages(imagesId: string) {
+    const have = new Set(await imageStore.keys())
+    const missing = [...referencedImages(this.store.data)].filter((p) => !have.has(p))
+    if (missing.length === 0) return
+    const remoteImages = await this.drive.listImages(imagesId)
+    for (const path of missing) {
+      const id = remoteImages.get(path.slice('images/'.length))
+      if (id) await imageStore.put(path, await this.drive.downloadBlob(id))
+    }
+  }
+
+  private async round(prefer: 'local' | 'remote' | undefined, folderId: string, imagesId: string): Promise<SyncResult> {
+    const st = this.state.load()
     const remote = await this.drive.findData(folderId)
     const localHash = await contentHash(this.store.data)
 

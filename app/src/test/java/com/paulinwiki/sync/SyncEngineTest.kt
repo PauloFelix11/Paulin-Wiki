@@ -137,6 +137,20 @@ class SyncEngineTest {
         assertEquals(1, drive.uploads)
     }
 
+    @Test fun depoisDeImportarSoODataJsonAsFotosVoltamDoDrive() = runBlocking {
+        val a = Device("a")
+        a.add("Ana", SampleData.image(a.files, "foto", "F", 0, 0, 20, 20))
+        a.engine.sync()
+        val b = Device("b")
+        b.engine.sync()
+        File(b.files, "images/foto.jpg").delete()
+        // Importa o data.json baixado do Drive (sem fotos).
+        b.backup.import(drive.data!!.first.byteInputStream())
+        assertFalse(File(b.files, "images/foto.jpg").isFile)
+        b.engine.sync()
+        assertTrue(File(b.files, "images/foto.jpg").isFile)
+    }
+
     @Test fun leODataJsonFeitoPeloSite() = runBlocking {
         val text = javaClass.classLoader!!.getResource("web-data.json").readText()
         drive.data = text to 1

@@ -3,6 +3,7 @@ package com.paulinwiki.data.backup
 import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import com.paulinwiki.data.db.WikiDatabase
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -96,9 +97,16 @@ class BackupManager(
     }
 
     suspend fun inspect(input: InputStream): BackupInfo = withContext(Dispatchers.IO) {
+        val buffered = BufferedInputStream(input)
+        if (!isZip(buffered)) {
+            // Só o data.json (por exemplo, baixado da pasta PaulinWiki do Drive): sem fotos dentro.
+            val d = decode(readJson(buffered))
+            val missing = referencedImages(d).count { !File(filesDir, it).isFile }
+            return@withContext BackupInfo(d.articles.size, 0, d.exportedAt, onlyData = true, missingImages = missing)
+        }
         var data: BackupData? = null
         var images = 0
-        readZip(input) { name, zip ->
+        readZip(buffered) { name, zip ->
             when {
                 name == DATA_JSON -> data = decode(zip.readBytes())
                 else -> images++
@@ -108,12 +116,33 @@ class BackupManager(
         BackupInfo(d.articles.size, images, d.exportedAt)
     }
 
+    /** Backup .zip começa com "PK"; o resto é tratado como o data.json sozinho. */
+    private fun isZip(input: BufferedInputStream): Boolean {
+        input.mark(4)
+        val head = ByteArray(2)
+        val n = input.read(head)
+        input.reset()
+        return n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
+    }
+
+    private fun readJson(input: InputStream): ByteArray {
+        val bytes = input.readBytes()
+        if (bytes.size > MAX_JSON) throw BackupException(INVALID)
+        // Alguns apps salvam com BOM no começo.
+        return if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) bytes.copyOfRange(3, bytes.size) else bytes
+    }
+
     suspend fun import(input: InputStream) = withContext(Dispatchers.IO) {
         val staging = File(cacheDir, "import-${clock()}-${System.nanoTime()}")
         try {
             val stagedImages = File(staging, IMAGES).apply { mkdirs() }
             var data: BackupData? = null
-            readZip(input) { name, zip ->
+            val buffered = BufferedInputStream(input)
+            if (!isZip(buffered)) {
+                // Só o data.json: as fotos que já estão no aparelho continuam; as que faltam
+                // voltam do Drive na próxima sincronização.
+                data = decode(readJson(buffered))
+            } else readZip(buffered) { name, zip ->
                 if (name == DATA_JSON) {
                     data = decode(zip.readBytes())
                 } else {
@@ -218,6 +247,7 @@ class BackupManager(
 
     companion object {
         const val DATA_JSON = "data.json"
+        private const val MAX_JSON = 50 * 1024 * 1024
         const val IMAGES = "images"
         const val INVALID = "Arquivo de backup inválido"
         private val IMAGE_ENTRY = Regex("""^images/[A-Za-z0-9][A-Za-z0-9._-]*$""")

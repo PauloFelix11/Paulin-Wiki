@@ -50,8 +50,36 @@ class SyncEngine(
     }
 
     suspend fun sync(prefer: Prefer? = null): SyncResult {
-        val st = state.syncState()
         val (folderId, imagesId) = drive.ensureFolders()
+        val result = round(prefer, folderId, imagesId)
+        if (result == SyncResult.EM_DIA || result == SyncResult.ENVIADO) fetchMissingImages(imagesId)
+        return result
+    }
+
+    /**
+     * Fotos que os dados usam mas não estão neste aparelho (ex.: depois de importar só o data.json)
+     * e que existem no Drive: baixa.
+     */
+    private suspend fun fetchMissingImages(imagesId: String) {
+        val missing = backup.referencedImages(backup.snapshot()).filter { !File(filesDir, it).isFile }
+        if (missing.isEmpty()) return
+        val remoteImages = drive.listImages(imagesId)
+        val dir = File(filesDir, "images").apply { mkdirs() }
+        for (path in missing) {
+            val name = path.removePrefix("images/")
+            val id = remoteImages[name] ?: continue
+            val tmp = File(cacheDir, "sync-img-${System.nanoTime()}")
+            try {
+                drive.downloadTo(id, tmp)
+                tmp.copyTo(File(dir, name), overwrite = true)
+            } finally {
+                tmp.delete()
+            }
+        }
+    }
+
+    private suspend fun round(prefer: Prefer?, folderId: String, imagesId: String): SyncResult {
+        val st = state.syncState()
         val remote = drive.findData(folderId)
         val local = backup.snapshot()
         val localHash = hash(local)

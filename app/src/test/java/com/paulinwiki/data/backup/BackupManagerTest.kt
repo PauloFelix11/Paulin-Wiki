@@ -106,6 +106,34 @@ class BackupManagerTest {
         assertEquals("ANA", File(filesDir, "images/ana.jpg").readText())
     }
 
+    private suspend fun dataJson(): ByteArray {
+        java.util.zip.ZipInputStream(ByteArrayInputStream(exportBytes())).use { z ->
+            while (true) { val e = z.nextEntry ?: break; if (e.name == "data.json") return z.readBytes() }
+        }
+        error("sem data.json")
+    }
+
+    @Test fun importaSoODataJson_doDrive() = runTest {
+        seed()
+        val before = snapshot()
+        val json = dataJson()
+        File(filesDir, "images/lia.jpg").delete()
+        val info = backup.inspect(ByteArrayInputStream(json))
+        assertEquals(true, info.onlyData)
+        assertEquals(6, info.articles)
+        assertEquals(1, info.missingImages)
+        // Com BOM no começo, como alguns apps salvam.
+        backup.import(ByteArrayInputStream(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + json))
+        assertEquals(before, snapshot())
+        assertEquals("ANA", File(filesDir, "images/ana.jpg").readText())
+    }
+
+    @Test fun jsonQuebradoERecusado() = runTest {
+        seed()
+        assertRejected("{\"version\": 1, \"articles\": [".toByteArray())
+        assertRejected("isto não é um backup".toByteArray())
+    }
+
     @Test fun exportThenImport_roundTripsEverything() = runTest {
         seed()
         val before = snapshot()

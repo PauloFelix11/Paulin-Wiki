@@ -22,7 +22,15 @@ data class BackupData(
     val groupIntros: List<GroupIntro> = emptyList(),
 )
 
-data class BackupInfo(val articles: Int, val images: Int, val exportedAt: Long)
+data class BackupInfo(
+    val articles: Int,
+    val images: Int,
+    val exportedAt: Long,
+    /** Arquivo só com o data.json (sem fotos dentro). */
+    val onlyData: Boolean = false,
+    /** Fotos que os dados usam e que não estão neste aparelho. */
+    val missingImages: Int = 0,
+)
 
 class BackupException(message: String) : Exception(message)
 

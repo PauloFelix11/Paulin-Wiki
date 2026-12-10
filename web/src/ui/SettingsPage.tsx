@@ -106,7 +106,7 @@ export function SettingsPage() {
       </div>
 
       <h2 className="section-title">Backup</h2>
-      <span className="dim">O mesmo arquivo .zip do app do celular: um abre no outro.</span>
+      <span className="dim">O mesmo arquivo .zip do app do celular: um abre no outro. A importação também aceita o data.json da pasta PaulinWiki do Drive.</span>
       <div className="wrap">
         <Button onClick={async () => {
           const blob = await exportZip()
@@ -117,7 +117,7 @@ export function SettingsPage() {
           say('Backup salvo')
         }}>Exportar backup</Button>
         <Button onClick={() => file.current?.click()}>Importar backup</Button>
-        <input ref={file} type="file" accept=".zip,application/zip" hidden onChange={async (e) => {
+        <input ref={file} type="file" accept=".zip,.json,application/zip,application/json" hidden onChange={async (e) => {
           const f = e.target.files?.[0]
           if (!f) return
           try { setPending({ file: f, info: await inspectZip(f) }) } catch (err) { say((err as Error).message) }
@@ -128,7 +128,13 @@ export function SettingsPage() {
         <Frame edge="neon" className="card">
           <div className="col" style={{ gap: 8 }}>
             <b>Substituir tudo pelo backup?</b>
-            <span>{pending.info.articles} páginas e {pending.info.images} fotos, de {new Date(pending.info.exportedAt).toLocaleString('pt-BR')}. O que está neste navegador será substituído.</span>
+            <span>
+              {pending.info.onlyData
+                ? <>{pending.info.articles} páginas, de {new Date(pending.info.exportedAt).toLocaleString('pt-BR')}. O arquivo .json traz só os textos, sem fotos.{' '}
+                  {pending.info.missingImages === 0 ? 'Todas as fotos que ele usa já estão neste navegador.' : `${pending.info.missingImages} fotos não estão aqui: elas voltam do Google Drive na próxima sincronização (se ela estiver ligada).`}</>
+                : <>{pending.info.articles} páginas e {pending.info.images} fotos, de {new Date(pending.info.exportedAt).toLocaleString('pt-BR')}.</>}
+              {' '}O que está neste navegador será substituído.
+            </span>
             <div className="wrap">
               <Button kind="primary" onClick={async () => { const f = pending.file; setPending(null); try { await importZip(f); say('Backup importado') } catch (err) { say((err as Error).message) } }}>Importar</Button>
               <Button kind="text" onClick={() => setPending(null)}>Cancelar</Button>
